@@ -19,7 +19,7 @@ npm run build        # 多文件构建 -> dist/，适合 GitHub Pages / Vercel /
 npm run build:single # 单文件构建 -> dist-single/index.html，双击即可离线打开
 ```
 
-URL 参数 `?q=low` 可强制低画质（关闭镜面反射与阴影）。
+URL 加 `?q=low` 或 `#low` 可强制低画质（关闭镜面反射与阴影），菜单里也可以切换。
 
 ## 体验内容
 

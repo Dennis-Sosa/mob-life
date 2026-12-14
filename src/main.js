@@ -14,7 +14,8 @@ import { updateShafts } from './fx/shafts.js';
 
 // ----------------------------------------------------------- 画质偏好 -------
 try {
-  const q = new URLSearchParams(location.search).get('q') || localStorage.getItem('or-quality');
+  const h = location.hash.replace('#', '');
+  const q = new URLSearchParams(location.search).get('q') || (h === 'low' || h === 'high' ? h : null) || localStorage.getItem('or-quality');
   if (q === 'low' || q === 'high') CONFIG.graphics.quality = q;
 } catch (_) { /* 沙盒里 localStorage 可能不可用 */ }
 if (CONFIG.graphics.quality === 'low') { CONFIG.graphics.pixelRatioMax = 1; }
@@ -139,8 +140,8 @@ async function boot() {
   $('btnQuality').addEventListener('click', () => {
     const next = CONFIG.graphics.quality === 'high' ? 'low' : 'high';
     try { localStorage.setItem('or-quality', next); } catch (_) { /* ignore */ }
-    const u = new URL(location.href); u.searchParams.set('q', next);
-    location.href = u.toString();
+    location.hash = next;
+    location.reload();
   });
   $('btnMusic').addEventListener('click', () => { audio.init(); const on = audio.toggleMusic(); $('btnMusic').classList.toggle('muted', !on); });
   $('fileMusic').addEventListener('change', (e) => {
