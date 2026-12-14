@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>黑曜皇庭 · Obsidian Royale</title>
+  <meta name="claude:search" content="An immersive 3D mafia casino you can explore in your browser. It opens with a 96-second one-take cinematic camera flight from a rainy neon street through roulette, slots, the bar, a hidden counting room and the boss's office, then hands you third-person control. Dark, gilded noir style with characters and generated music. Also called a gangster casino walkthrough or 360° interactive environment." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Noto+Serif+SC:wght@400;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <!-- 加载 -->
+  <div id="loading">
+    <div class="crest">♠</div>
+    <div class="load-title">OBSIDIAN ROYALE</div>
+    <div class="load-track"><div id="loadBar"></div></div>
+    <div id="loadMsg">推开那扇门……</div>
+  </div>
+
+  <!-- 标题菜单 -->
+  <div id="menu">
+    <div class="menu-inner">
+      <div class="menu-kicker">一座城市 · 一个家族 · 一夜</div>
+      <h1><span class="cn">黑曜皇庭</span><span class="en">OBSIDIAN ROYALE</span></h1>
+      <p class="menu-lead">雨夜的霓虹、轮盘的回响、吧台后那扇不存在的门。<br />一镜到底穿过整座赌场，然后——这层楼归你。</p>
+      <div class="menu-btns">
+        <button id="btnTour" class="btn gold">▶ 开场 · 一镜到底</button>
+        <button id="btnFree" class="btn">跳过开场 · 直接自由探索</button>
+      </div>
+      <div class="menu-foot">
+        <button id="btnQuality" class="link">画质：高</button>
+        <span>建议佩戴耳机 · 桌面端体验最佳</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 电影遮幅 -->
+  <div id="lbTop" class="lb top"></div>
+  <div id="lbBot" class="lb bot"></div>
+
+  <!-- 区域标题 -->
+  <div id="zone"><div id="zoneName"></div><div class="zone-rule"></div><div id="zoneSub"></div></div>
+
+  <!-- 字幕 -->
+  <div id="subtitle"><div id="subWho"></div><div id="subText"></div></div>
+
+  <!-- 对话气泡 -->
+  <div id="bubbles"></div>
+
+  <!-- 交互提示 -->
+  <div id="prompt"></div>
+  <div id="toasts"></div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="cash-box"><span class="cash-label">筹码</span><span id="cash">$0</span></div>
+    <div class="hud-btns">
+      <button id="btnMusic" class="icon" title="音乐开关 (B)">♫</button>
+      <label class="icon file" title="载入你自己的 BGM（mp3 / wav）">⇪<input id="fileMusic" type="file" accept="audio/*" /></label>
+      <button id="btnHelp" class="icon" title="操作说明 (H)">?</button>
+    </div>
+  </div>
+  <button id="btnSkip" class="btn ghost">跳过开场 ▸▸</button>
+  <button id="touchE" class="touch-e">E</button>
+
+  <!-- 帮助 -->
+  <div id="help">
+    <div class="help-card">
+      <h2>操作</h2>
+      <ul>
+        <li><kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 跑</li>
+        <li><kbd>鼠标</kbd> 点击画面后 360° 环视　<kbd>滚轮</kbd> 拉近 / 拉远</li>
+        <li><kbd>E</kbd> 交互：轮盘、老虎机、吧台、老板、搭话</li>
+        <li><kbd>M</kbd> 撒钱　<kbd>C</kbd> 切换过肩视角　<kbd>B</kbd> 音乐开关</li>
+        <li><kbd>T</kbd> 重播一镜到底开场　<kbd>空格</kbd> 跳过开场</li>
+        <li>触屏：左半屏摇杆移动，右半屏拖动转视角</li>
+      </ul>
+      <p class="hint">提示：吧台后面有一扇门。楼上那位先生在等你。</p>
+      <p class="hint dim">点击任意处关闭</p>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
