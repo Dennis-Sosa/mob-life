@@ -1,4 +1,4 @@
-// 黑曜皇庭 OBSIDIAN ROYALE —— 入口
+// MOB LIFE · 第一章 黑曜皇庭 —— 入口
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { createRenderer, addFloorReflection } from './core/renderer.js';
@@ -38,7 +38,7 @@ async function boot() {
   const audio = new AudioEngine();
   // 曲库：有 Node 后台走 API，否则存在浏览器本地
   audio.store = await createStore();
-  console.info('[Obsidian Royale] 曲库模式：' + audio.store.mode);
+  console.info('[Mob Life] 曲库模式：' + audio.store.mode);
   const world = new World(scene);
 
   // ----------------------------------------------------------- 游戏状态 ---
@@ -75,9 +75,9 @@ async function boot() {
     try {
       const kit = await loadKit((p) => setLoad(14 + p * 10));
       setKit(kit);
-      console.info('[Obsidian Royale] 写实人物已加载，来源：' + kit.source);
+      console.info('[Mob Life] 写实人物已加载，来源：' + kit.source);
     } catch (e) {
-      console.warn('[Obsidian Royale] 写实人物加载失败，回退程序化人物：', e.message);
+      console.warn('[Mob Life] 写实人物加载失败，回退程序化人物：', e.message);
     }
   }
 

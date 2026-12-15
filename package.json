@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-royale",
+  "name": "mob-life",
   "version": "0.2.0",
-  "description": "黑曜皇庭 · 沉浸式 360° 黑帮赌场网页体验（Three.js · 写实动捕人物 · 可后台管理的 30 首曲库）",
+  "description": "Mob Life · 沉浸式 360° 黑帮世界网页体验，第一章：黑曜皇庭赌场（Three.js · 写实动捕人物 · 可后台管理的 30 首曲库）",
   "type": "module",
   "private": true,
   "scripts": {

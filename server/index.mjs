@@ -183,7 +183,7 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`黑曜皇庭 · 曲库后台  http://localhost:${PORT}   后台：http://localhost:${PORT}/admin.html`);
+  console.log(`Mob Life · 曲库后台  http://localhost:${PORT}   后台：http://localhost:${PORT}/admin.html`);
   console.log(TOKEN ? '写操作需要 ADMIN_TOKEN' : '未设置 ADMIN_TOKEN：仅本机可修改歌单');
   console.log('数据目录：' + DATA);
 });

@@ -1,7 +1,7 @@
-# AGENTS.md — 给接手这个项目的 AI agent
+# AGENTS.md — 给接手 Mob Life 的 AI agent
 
 ## 一句话
-Three.js + WebAudio 的 360° 黑帮赌场体验。Vite 构建。建筑 / 道具 / 音效程序生成；人物是 Ready Player Me 写实头像 + 动捕；BGM 是可后台管理的 30 首歌单。
+Mob Life：Three.js + WebAudio 的 360° 黑帮世界，第一章是赌场“黑曜皇庭 Obsidian Royale”（场景内的招牌 / 台词仍用这个名字）。Vite 构建。建筑 / 道具 / 音效程序生成；人物是 Ready Player Me 写实头像 + 动捕；BGM 是可后台管理的 30 首歌单。
 先跑 `npm install && npm run fetch-assets`，然后 `npm run server` + `npm run dev`（两个终端）。
 
 ## 约定
