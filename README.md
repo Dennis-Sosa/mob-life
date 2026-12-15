@@ -15,22 +15,27 @@ Three.js + WebAudio 实现。建筑、贴图、道具、音效全部由代码生
 
 ## 快速开始
 
+需要 Node.js 20.19+ 或 22.12+（`node -v` 查看）。
+
 ```bash
 npm install
 npm run fetch-assets # 可选：把写实人物 + 动作捕捉下载到 public/models/（离线可用、加载更快）
-npm run server       # 曲库后台 API（http://localhost:8787）
-npm run dev          # 另开一个终端：游戏开发服务器，/api 自动代理到后台
+npm run dev          # 一条命令：游戏开发服务器 + 曲库后台 API 一起启动
 ```
 
+然后打开终端里 `Local:` 那一行的地址（默认 http://localhost:5173/），曲库后台在 http://localhost:5173/admin.html 。按 `Ctrl+C` 两个一起停。
+
 ```bash
-npm start            # 构建 + 启动后台：游戏、曲库后台、API 都在 http://localhost:8787
+npm start            # 构建 + 启动后台：游戏、曲库后台、API 都在 http://localhost:8787（和线上 Azure 版一样）
 npm run build        # 多文件构建 -> dist/（index.html 游戏 + admin.html 曲库后台），可直接放 GitHub Pages
 npm run build:single # 单文件构建 -> dist-single/index.html，双击即可离线打开
 ```
 
+- 开发时**不要**打开 `:8787`：那是后台 API，没构建过的话那里没有网页。只有 `npm start` 之后 `:8787` 才是完整网站。
+- `npm run server` 只单独启动后台 API，一般用不到（`npm run dev` 会自动带起来；已经有后台在跑时不会重复启动）。
+- `fetch-assets` 下载失败也不影响启动：缺的文件浏览器会直接从 GitHub 加载，再不行就用程序化人偶。需要走代理时设置 `HTTPS_PROXY` 并加 `NODE_USE_ENV_PROXY=1` 重新运行即可。
 - URL 加 `?q=low` 或 `#low` 可强制低画质（关闭镜面反射与阴影），菜单里也可以切换。
 - URL 加 `#mannequin` 强制使用程序化人偶（不加载写实人物，最省性能）。
-- 没跑 `fetch-assets` 也没关系：浏览器会直接从原始出处（GitHub，固定 commit）加载人物；网络不通时自动回退到程序化人偶，页面照样能跑。
 
 ## 体验内容
 
@@ -118,7 +123,7 @@ npm run build:single # 单文件构建 -> dist-single/index.html，双击即可�
 
 | 模式 | 什么时候 | 数据在哪 | 谁能看到 |
 |---|---|---|---|
-| 服务器模式 | `npm run server` / `npm start` | `data/playlist.json` + `data/uploads/` | 所有访客；SSE 实时推送到所有打开的页面 |
+| 服务器模式 | `npm run dev` / `npm start` / Azure 版 | `data/playlist.json` + `data/uploads/` | 所有访客；SSE 实时推送到所有打开的页面 |
 | 本地模式 | 纯静态部署（GitHub Pages、单文件版） | localStorage + IndexedDB | 只有这个浏览器 |
 
 ### 后台 API（`server/index.mjs`，Express 5 + multer）

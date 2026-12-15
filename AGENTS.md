@@ -2,7 +2,7 @@
 
 ## 一句话
 Mob Life：Three.js + WebAudio 的 360° 黑帮世界，第一章是赌场“黑曜皇庭 Obsidian Royale”（场景内的招牌 / 台词仍用这个名字）。Vite 构建。建筑 / 道具 / 音效程序生成；人物是 Ready Player Me 写实头像 + 动捕；BGM 是可后台管理的 30 首歌单。
-先跑 `npm install && npm run fetch-assets`，然后 `npm run server` + `npm run dev`（两个终端）。
+先跑 `npm install && npm run fetch-assets`，然后 `npm run dev`（会自动把 `server/index.mjs` 曲库后台一起带起来，见 `vite.config.js → autoApi`；`NO_API=1` 可关闭）。开发时打开 5173，不是 8787。
 
 ## 约定
 - **调参只改 `src/config.js`**。新增可调参数时也放进去，并写中文注释。

@@ -171,7 +171,10 @@ app.use('/uploads', express.static(UPLOADS, { fallthrough: false, maxAge: '7d', 
 const MODELS = join(ROOT, 'public', 'models');
 if (existsSync(MODELS)) app.use('/models', express.static(MODELS));
 if (existsSync(DIST)) app.use(express.static(DIST, { index: 'index.html' }));
-else app.get('/', (req, res) => res.type('text').send('先运行 npm run build 生成 dist/，或用 npm run dev（Vite 会把 /api 代理到本服务）。'));
+else app.get(['/', '/admin.html'], (req, res) => res.type('text').send(
+  '这里是曲库后台的 API，还没有构建好的网页。\n' +
+  '开发：运行 npm run dev，打开它打印的地址（默认 http://localhost:5173/，后台 /admin.html）。\n' +
+  '或者：运行 npm start（先构建再启动），然后刷新本页。'));
 
 app.use('/api', (req, res) => res.status(404).json({ error: '没有这个接口' }));
 // eslint-disable-next-line no-unused-vars
@@ -182,9 +185,26 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: msg });
 });
 
-app.listen(PORT, () => {
-  console.log(`Mob Life · 曲库后台  http://localhost:${PORT}   后台：http://localhost:${PORT}/admin.html`);
-  console.log(TOKEN ? '写操作需要 ADMIN_TOKEN' : '未设置 ADMIN_TOKEN：仅本机可修改歌单');
-  console.log('数据目录：' + DATA);
+const httpServer = app.listen(PORT, () => {
+  const tokenMsg = TOKEN ? '写操作需要 ADMIN_TOKEN' : '未设置 ADMIN_TOKEN：仅本机可修改歌单';
+  if (process.env.MOB_LIFE_VIA_VITE) {
+    // 由 npm run dev 带起来：网页地址看 Vite 打印的那一行，这里只报后台状态
+    console.log(`  ➜  曲库后台：已启动（API 端口 ${PORT}，${tokenMsg}，数据目录 ${DATA}）`);
+  } else if (existsSync(DIST)) {
+    console.log(`Mob Life  游戏：http://localhost:${PORT}/   曲库后台：http://localhost:${PORT}/admin.html`);
+    console.log(tokenMsg);
+    console.log('数据目录：' + DATA);
+  } else {
+    console.log(`Mob Life · 曲库后台 API 已启动（端口 ${PORT}）`);
+    console.log('还没有构建网页（dist/）：开发请运行 npm run dev 并打开它打印的地址；或运行 npm start。');
+    console.log(tokenMsg);
+    console.log('数据目录：' + DATA);
+  }
+});
+httpServer.on('error', (err) => {
+  if (err.code !== 'EADDRINUSE') throw err;
+  console.error(`端口 ${PORT} 已被占用：可能曲库后台已经在另一个终端运行了（npm run dev 会自动启动它）。`);
+  console.error(`如需换端口：PORT=8788 npm run server（开发时配合 API_URL=http://localhost:8788 npm run dev）。`);
+  process.exit(1);
 });
 export { app };
