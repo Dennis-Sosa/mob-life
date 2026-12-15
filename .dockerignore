@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-single
+data
+public/models
+.git
+.github
+tools
+*.log
+.DS_Store

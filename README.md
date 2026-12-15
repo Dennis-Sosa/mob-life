@@ -208,7 +208,8 @@ tools/lineup.html        帮派造型陈列页（npm run dev 后打开 /tools/li
 
 ## 部署
 
-- **带后台**（推荐面试演示）：任何能跑 Node 的地方（Render / Railway / Fly.io / 自己的 VPS）`npm install && ADMIN_TOKEN=… npm start`，把 `data/` 挂到持久化磁盘。
+- **带后台 · Azure**（推荐面试演示）：`Dockerfile` + `.github/workflows/deploy-azure.yml` 部署到 Azure Container Apps，歌单和音频存在 Azure Files，GitHub Actions 用 OIDC 登录（无密钥）。第一次在 Cloud Shell 跑一个脚本即可，步骤和费用见 [infra/azure/README.md](infra/azure/README.md)。
+- **带后台 · 其他**：任何能跑容器的地方 `docker run -p 8787:8787 -e ADMIN_TOKEN=… -v $PWD/data:/app/data mob-life`；或任何能跑 Node 的地方 `npm install && ADMIN_TOKEN=… npm start`，把 `data/` 挂到持久化磁盘。
 - **纯静态（当前线上版）**：`.github/workflows/deploy.yml` 在每次推送到 `main` 时自动 `npm run build`，把 `dist/` 发布到 `gh-pages` 分支 → https://dennis-sosa.github.io/mob-life/ 。（`base: './'`，任意子路径都能跑。）此时曲库是本地模式：每个访客在自己浏览器里改歌单、传音频，互不影响。
   - 第一次需要在仓库 **Settings → Pages** 里把来源设为 `Deploy from a branch` → `gh-pages` / `(root)`（如果 GitHub 没有自动开启）。
 - 写实人物资源默认**不进**构建产物（授权不允许再分发），浏览器会从原始出处加载。只在自己机器上离线用：`INCLUDE_MODELS=1 npm run build`。

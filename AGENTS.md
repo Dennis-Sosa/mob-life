@@ -24,6 +24,8 @@ Mob Life：Three.js + WebAudio 的 360° 黑帮世界，第一章是赌场“黑
 - 第三方模型 / 动作**不能提交**（`public/models/` 已 gitignore，授权见 CREDITS.md）。
 - **音乐**：歌单结构和校验在 `music/schema.js`（前后端共用，改字段两边一起生效）。场景名与 `main.js → zoneAt()` 返回值一致。
   不要提交任何音频文件；`data/` 是后台运行时数据，已 gitignore。
+- **部署**：推送到 `main` 自动发布两份——`deploy.yml` → GitHub Pages（纯静态，https://dennis-sosa.github.io/mob-life/）；`deploy-azure.yml` → Azure Container Apps（完整版带后台，仓库 Variables 没配时自动跳过，见 `infra/azure/README.md`）。
+  服务端运行时要用到的文件如果新增了，记得加进 `Dockerfile` 的 COPY（目前：`dist/`、`server/`、`src/music/schema.js`、`public/playlist.json`）。Container Apps 必须保持 `maxReplicas: 1`（歌单是文件存储、SSE 在内存里）。
 
 ## 性能预算
 - 目前：约 97 个 NPC、合批后约 250 个静态网格、主视角约 1,450 draw call（含镜面反射 + 阴影 + Bloom），约 300 万三角形/帧。
