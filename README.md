@@ -2,7 +2,9 @@
 
 **第一章 · 黑曜皇庭 OBSIDIAN ROYALE**
 
-▶ **在线体验：https://dennis-sosa.github.io/mob-life/** · 曲库后台：https://dennis-sosa.github.io/mob-life/admin.html （桌面浏览器 + 耳机效果最佳）
+▶ **完整版（Azure，曲库后台所有访客同步）：https://mob-life.thankfulbush-d1a59b30.eastus.azurecontainerapps.io/** · 后台 [/admin.html](https://mob-life.thankfulbush-d1a59b30.eastus.azurecontainerapps.io/admin.html)
+▶ **静态版（GitHub Pages）：https://dennis-sosa.github.io/mob-life/** · 曲库只存在访客自己的浏览器
+（桌面浏览器 + 耳机效果最佳；Azure 版没人访问时会休眠，第一次打开约等 20 秒）
 
 > 雨夜的霓虹、轮盘的回响、吧台后那扇不存在的门。
 > Mob Life 是一个可以在浏览器里 360° 沉浸体验的黑帮世界。第一个场景是黑帮赌场“黑曜皇庭”——先用 **一镜到底** 的长镜头穿过整座赌场，然后把控制权交给你，第三人称自由巡视。
