@@ -110,3 +110,19 @@ kbd { font-family: var(--deco); font-size: 13px; padding: 2px 8px; border: 1px s
 @media (prefers-reduced-motion: reduce) {
   .lb, #menu, #loading, #zone.on { transition: none; animation: none; }
 }
+
+/* 游戏内“正在播放” */
+#np { position: fixed; left: 22px; bottom: 20px; z-index: 31; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; align-items: center;
+  max-width: min(420px, 70vw); padding: 9px 14px 9px 12px; background: rgba(8, 4, 5, .66); border-left: 2px solid #d4a64a; pointer-events: auto;
+  font-family: 'Noto Serif SC', serif; opacity: 0; transform: translateY(8px); transition: opacity .8s, transform .8s; }
+#np.on { opacity: 1; transform: none; }
+#np .eq { grid-row: span 2; display: flex; gap: 2px; align-items: flex-end; height: 18px; }
+#np .eq i { width: 3px; background: #ffd27a; animation: eq 0.9s ease-in-out infinite alternate; }
+#np .eq i:nth-child(2) { animation-delay: -.3s; } #np .eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes eq { from { height: 4px; } to { height: 18px; } }
+@media (prefers-reduced-motion: reduce) { #np .eq i { animation: none; height: 10px; } }
+#np .np-t { font-size: 15px; color: #ffd27a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#np .np-s { font-size: 12px; color: rgba(244, 234, 210, .62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#np .np-s b { color: #ff8a9a; font-weight: 400; }
+#np button { grid-column: 1 / -1; justify-self: start; margin-top: 4px; background: none; border: 0; padding: 0; color: rgba(244, 234, 210, .5); font-size: 12px; cursor: pointer; }
+#np button:hover { color: #ffd27a; }

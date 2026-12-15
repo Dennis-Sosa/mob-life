@@ -1,20 +1,32 @@
 {
   "name": "obsidian-royale",
-  "version": "0.1.0",
-  "description": "黑曜皇庭 · 沉浸式 360° 黑帮赌场网页体验 (Three.js)",
+  "version": "0.2.0",
+  "description": "黑曜皇庭 · 沉浸式 360° 黑帮赌场网页体验（Three.js · 写实动捕人物 · 可后台管理的 30 首曲库）",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
     "build:single": "vite build --mode single",
-    "preview": "vite preview --host"
+    "preview": "vite preview --host",
+    "fetch-assets": "node scripts/fetch-assets.mjs",
+    "server": "node server/index.mjs",
+    "start": "vite build && node server/index.mjs"
   },
   "dependencies": {
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "sharp": "^0.35.6",
     "vite": "^8.4.3",
     "vite-plugin-singlefile": "^2.3.4"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

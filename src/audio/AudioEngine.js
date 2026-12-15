@@ -1,6 +1,6 @@
 // 音频总线：BGM + 环境声（雨、人群嘈杂、筹码声）+ 交互音效
 import { CONFIG } from '../config.js';
-import { Music } from './Music.js';
+import { MusicDirector } from '../music/Director.js';
 
 export class AudioEngine {
   constructor() {
@@ -22,30 +22,31 @@ export class AudioEngine {
     this.musicGain = c.createGain(); this.musicGain.gain.value = A.musicVolume; this.musicGain.connect(this.master);
     this.sfxGain = c.createGain(); this.sfxGain.gain.value = A.sfxVolume; this.sfxGain.connect(this.master);
     this.ambGain = c.createGain(); this.ambGain.gain.value = A.ambienceVolume; this.ambGain.connect(this.master);
-    this.music = new Music(c, this.musicGain);
+    // 曲库驱动的 BGM（歌单 / 音频在后台管理，见 src/music/）
+    this.music = new MusicDirector(c, this.musicGain, this.store, { volume: A.musicVolume });
+    this.music.onNowPlaying = (t, kind) => this.onNowPlaying?.(t, kind);
+    this.musicReady = this.music.init().catch((e) => { console.warn('[music] 歌单加载失败', e); });
     const nb = c.createBuffer(1, c.sampleRate * 3, c.sampleRate);
     const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = nb;
     this._ambience();
     this.ready = true;
-    if (A.customTrackUrl) this.music.playCustom(A.customTrackUrl).catch(() => this.music.start());
   }
 
-  resume() { this.ctx?.state === 'suspended' && this.ctx.resume(); }
+  resume() { if (!this.ctx) return; if (this.ctx.state === 'suspended') this.ctx.resume(); this.music?.resume(); }
 
-  startMusic() { if (!this.ready) return; if (this.music.custom) this.music.audioEl?.play(); else this.music.start(); }
+  // 开始放歌：优先某个场景绑定的歌，否则从歌单第一首开始
+  startMusic(cue) {
+    if (!this.ready) return;
+    this.musicReady.then(() => { if (!this.music.track && !(cue && this.music.cue(cue))) this.music.next(0); });
+  }
   toggleMusic() {
     if (!this.ready) return false;
     this.musicOn = !this.musicOn;
+    this.music.setEnabled(this.musicOn);
     this.musicGain.gain.setTargetAtTime(this.musicOn ? CONFIG.audio.musicVolume : 0, this.ctx.currentTime, 0.2);
     return this.musicOn;
   }
-  loadFile(file) {
-    if (!this.ready) this.init();
-    const url = URL.createObjectURL(file);
-    return this.music.playCustom(url);
-  }
-
   _ambience() {
     const c = this.ctx;
     // 雨

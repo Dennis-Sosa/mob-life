@@ -8,6 +8,7 @@ import { mats, emissive } from './materials.js';
 import { marbleTex, carpetTex, neonTextTex, portraitTex, rng } from './textures.js';
 import * as P from './props.js';
 import { NPC } from '../characters/NPC.js';
+import { FACTIONS, rand } from '../characters/factions.js';
 import { makeLightShaft } from '../fx/shafts.js';
 
 const H = 9;              // 大厅层高
@@ -505,131 +506,168 @@ function buildExterior(world) {
 }
 
 // ============================================================================
+// 人物：六个虚构帮派 + 赌场员工 + 客人。造型见 characters/factions.js
 function buildPeople(world, t) {
-  const suits = [0x111114, 0x1a1a22, 0x2a2420, 0x0d0d10, 0x2a2a30, 0x3a2a1a];
-  const pick = (a) => a[Math.floor(R() * a.length)];
+  const F = FACTIONS;
   const vec = (g, local) => g.localToWorld(local.clone());
   const people = [];
   const add = (cfg) => { const n = new NPC(world, cfg); people.push(n); return n; };
+  const tag = (f, role) => `${F[f].name} · ${role}`;
 
-  const gamblerLines = ['再来一把……就一把。', '我老婆以为我在加班。', '今晚我感觉手气来了。', '别看我，看牌。', '这张桌子欠我一栋房子。', '我押上了下个月的房租。'];
-  const dealerLines = ['先生，请下注。', '庄家通吃。', '买定离手。', '祝您好运——您会需要的。'];
-  const guardLines = ['往后站。', '老板今天心情不好。', '你最好有预约。', '别让我说第二遍。', '这里没你要找的东西。'];
+  const L = {
+    gambler: ['再来一把……就一把。', '我老婆以为我在加班。', '今晚我感觉手气来了。', '别看我，看牌。', '这张桌子欠我一栋房子。', '我押上了下个月的房租。'],
+    dealer: ['先生，请下注。', '庄家通吃。', '买定离手。', '祝您好运——您会需要的。'],
+    varga: ['往后站。', '老板今天心情不好。', '你最好有预约。', '别让我说第二遍。', '家族的生意，你最好别问。', '在这里，规矩比命值钱。'],
+    southside: ['别盯着我看，兄弟。', '南区来的，记住这个名字。', '我们从来不空手回去。', '这台机器的钱，迟早是我们的。', '你在跟谁说话？'],
+    cartel: ['钱从南边来，干干净净地走。', '我的朋友，你喜欢金子吗？', '我们只和老板谈。', '太阳落下的地方，就是我们的地盘。'],
+    bratva: ['伏特加在哪？', '我们不笑。笑是给赢家的。', '你的手，放在我看得见的地方。', '兄弟会从不欠债。'],
+    yakuza: ['……', '运气是借来的，总要还。', '安静。我在看牌。', '樱花开一夜，就够了。'],
+    soot: ['以剃刀之名。', '这把，我全押。', '别碰我的帽子。', '雨天适合讨债。'],
+    lady: ['他答应过今晚带我去海边。', '香槟不够冰。', '你看起来不像这里的人。', '今晚谁赢，我就跟谁走。'],
+  };
 
-  // 工作人员用 updateMatrixWorld 后的组坐标
   [t.bj1, t.bj2, t.pk1, t.pk2, t.vipPoker].forEach(x => x.group.updateMatrixWorld(true));
 
-  // 21 点
+  // ---- 21 点：豪客 / 名媛 / 卡特尔
   for (const bj of [t.bj1, t.bj2]) {
     const d = vec(bj.group, bj.dealer.local);
-    add({ name: '荷官', pos: [d.x, d.z], yaw: Math.PI, anim: 'deal', look: { suit: 0x0a0a0a, tie: 0x0a0a0a, shirt: 0xf4efe6, hair: 0x1a120c }, lines: dealerLines });
-    bj.seats.forEach((s, i) => {
-      if (R() < 0.3) return;
+    add({ name: '荷官', pos: [d.x, d.z], yaw: Math.PI, anim: 'deal', look: F.staff.look(), lines: L.dealer });
+    bj.seats.forEach((s) => {
+      if (rand() < 0.2) return;
       const p = vec(bj.group, s.local);
-      const lady = R() < 0.35;
-      add({ name: lady ? '贵妇' : '赌客', pos: [p.x, p.z], yaw: s.ry, anim: 'sit', lines: gamblerLines,
-        look: lady ? { dress: pick([0x8a0d12, 0x0a0a0a, 0x1a3a5a, 0xd4a64a]), hairStyle: 'long', hair: pick([0x1a120c, 0x6a3a1a, 0xd8b070]) } : { suit: pick(suits), hat: R() < 0.4, cigar: R() < 0.3 } });
+      const f = bj === t.bj2 && rand() < 0.6 ? 'cartel' : rand() < 0.35 ? 'lady' : 'highroller';
+      add({ name: f === 'cartel' ? tag('cartel', '金主') : f === 'lady' ? '名媛' : '豪客', pos: [p.x, p.z], yaw: s.ry, anim: 'sit',
+        lines: f === 'cartel' ? L.cartel : f === 'lady' ? L.lady : L.gambler, look: F[f].look() });
     });
   }
-  // 德州
-  for (const pk of [t.pk1, t.pk2]) {
+  // ---- 德州：左桌兄弟会，右桌剃刀帮
+  for (const [pk, f] of [[t.pk1, 'bratva'], [t.pk2, 'soot']]) {
     pk.seats.forEach((s, i) => {
-      if (i === 0) {
-        const p = vec(pk.group, s.local);
-        add({ name: '荷官', pos: [p.x, p.z], yaw: s.ry, anim: 'deal', look: { suit: 0x0a0a0a, tie: 0x0a0a0a }, lines: dealerLines });
-        return;
-      }
-      if (R() < 0.25) return;
       const p = vec(pk.group, s.local);
-      add({ name: '牌手', pos: [p.x, p.z], yaw: s.ry, anim: 'sit', lines: gamblerLines,
-        look: { suit: pick(suits), hat: R() < 0.5 ? pick([0x111111, 0x3a3a3a, 0x5a4a3a]) : false, cigar: R() < 0.4, glasses: R() < 0.3, mustache: R() < 0.3 } });
+      if (i === 0) { add({ name: '荷官', pos: [p.x, p.z], yaw: s.ry, anim: 'deal', look: F.staff.look(), lines: L.dealer }); return; }
+      if (rand() < 0.15) return;
+      const ff = rand() < 0.75 ? f : 'highroller';
+      add({ name: ff === f ? tag(f, '牌手') : '牌手', pos: [p.x, p.z], yaw: s.ry, anim: 'sit', lines: L[ff] || L.gambler, look: F[ff].look() });
     });
   }
-  // VIP 德州：高额玩家
+  // ---- VIP 德州：夜樱会 + “鲨鱼”维托 + 卡特尔大佬
   t.vipPoker.seats.forEach((s, i) => {
     if (i === 3) return;
     const p = vec(t.vipPoker.group, s.local);
-    add({ name: i === 0 ? '“鲨鱼” 维托' : '贵宾', pos: [p.x, p.z], y: 1.2, sitH: 0.62, yaw: s.ry, anim: 'sit',
-      lines: ['这张桌子的最低注，够买下你的命。', '小子，你在看什么？', '我从不虚张声势。从不。'],
-      look: { suit: pick([0xf2efe6, 0x111114, 0x3a0a10]), hat: R() < 0.5, cigar: true, glasses: i === 0, pinstripe: R() < 0.5 } });
+    const f = i === 0 ? 'varga' : i === 2 ? 'cartel' : 'yakuza';
+    add({ name: i === 0 ? '“鲨鱼” 维托' : tag(f, i === 2 ? '大佬' : '若头'), pos: [p.x, p.z], y: 1.2, sitH: 0.62, yaw: s.ry, anim: 'sit',
+      lines: i === 0 ? ['这张桌子的最低注，够买下你的命。', '小子，你在看什么？', '我从不虚张声势。从不。'] : L[f],
+      look: F[f].look(i === 0 ? { cigar: true, hat: 'fedora', top: 0xe8e4da } : f === 'yakuza' ? { shades: true } : { hat: 'cowboy' }) });
   });
+  for (const [x, z, ry] of [[-11.6, -20.6, 0.5], [-6.0, -20.6, -0.5]]) {
+    add({ name: tag('yakuza', '护卫'), pos: [x, z], y: 1.2, yaw: ry, anim: 'guard', look: F.yakuza.look({ top: 0x0c0c0e, shades: true, build: 1.12 }), lines: L.yakuza });
+  }
 
-  // 中央轮盘
-  add({ name: '轮盘荷官', pos: [-1.2, -4.45], yaw: 0, anim: 'deal', look: { suit: 0x3a0610, tie: 0xd4a64a }, lines: ['红还是黑？', '小球不认识任何人。', '请远离转盘，先生。'] });
+  // ---- 中央轮盘：豪客、名媛、卡特尔一伙
+  add({ name: '轮盘荷官', pos: [-1.2, -4.45], yaw: 0, anim: 'deal', look: F.staff.look({ top: 0x3a0610, bottom: 0x0c0c0e }), lines: ['红还是黑？', '小球不认识任何人。', '请远离转盘，先生。'] });
   const rouletteCrowd = [];
-  for (const [x, z, anim, lady] of [[-0.8, -1.4, 'lean', false], [0.6, -1.35, 'idle', true], [1.6, -1.4, 'lean', false], [2.4, -1.5, 'smoke', false], [-2.4, -1.6, 'idle', true], [3.0, -4.5, 'smoke', false]]) {
-    rouletteCrowd.push(add({ name: lady ? '名媛' : '赌徒', pos: [x, z], yaw: z > -3 ? Math.PI : 0, anim, lines: gamblerLines,
-      look: lady ? { dress: pick([0x8a0d12, 0xd4a64a, 0x0a0a0a, 0x3a0a5a]), hairStyle: 'long', hair: pick([0x1a120c, 0xd8b070, 0x8a2a10]) } : { suit: pick(suits), hat: R() < 0.6, cigar: anim === 'smoke', pinstripe: R() < 0.4 } }));
+  for (const [x, z, anim, f] of [[-0.8, -1.4, 'lean', 'highroller'], [0.6, -1.35, 'idle', 'lady'], [1.6, -1.4, 'lean', 'cartel'], [2.4, -1.5, 'smoke', 'cartel'],
+    [-2.4, -1.6, 'idle', 'lady'], [3.0, -4.5, 'smoke', 'highroller'], [-3.0, -4.6, 'lean', 'highroller'], [2.7, -0.6, 'idle', 'cartel']]) {
+    rouletteCrowd.push(add({ name: f === 'cartel' ? tag('cartel', '枪手') : f === 'lady' ? '名媛' : '赌徒', pos: [x, z], yaw: z > -3 ? Math.PI : 0, anim, lines: L[f] || L.gambler,
+      look: F[f].look(anim === 'smoke' ? { cigar: true } : {}) }));
   }
   world.anchors.rouletteCrowd = rouletteCrowd;
+  // 卡特尔老大：在轮盘边上看热闹
+  add({ name: tag('cartel', '“金牙” 埃内斯托'), pos: [4.4, -2.2], yaw: -1.9, anim: 'smoke', lines: ['老板欠我们一个解释。', '赢了算你的，输了……也算你的。'],
+    look: F.cartel.look({ top: 0xf0ead8, bottom: 0xf0ead8, hat: 'cowboy', hatColor: 0xf0ead8, cigar: true, shades: true, build: 1.18 }) });
+  add({ name: tag('cartel', '保镖'), pos: [5.2, -1.2], yaw: -2.2, anim: 'guard', lines: L.cartel, look: F.cartel.look({ top: 0x3a2a1a, bottom: 0x2a2018, build: 1.2 }) });
 
-  // 老虎机玩家
-  for (const [x, z, ry] of [[-21.9, -2.9, -Math.PI / 2], [-21.9, 1.3, -Math.PI / 2], [-18.3, -0.8, Math.PI / 2], [-21.9, 7.6, -Math.PI / 2], [-15.7, 9.7, -Math.PI / 2], [-18.3, 10.75, Math.PI / 2]]) {
-    const lady = R() < 0.5;
-    add({ name: '赌客', pos: [x, z], yaw: ry, anim: 'idle', lines: ['来吧来吧来吧……', '这台机器今晚会吐钱的，我能感觉到。', '别站我后面，晦气。'],
-      look: lady ? { dress: pick([0x8a0d12, 0x2a2a6a, 0x0a0a0a]), hairStyle: 'long' } : { suit: pick(suits), hat: R() < 0.3, tie: pick([0x8a0d12, 0xd4a64a, 0x1a3a5a]) } });
+  // ---- 头奖长廊：南区黑钻帮占了一排老虎机
+  for (const [x, z, ry] of [[-21.9, -2.9, -Math.PI / 2], [-21.9, 1.3, -Math.PI / 2], [-18.3, -0.8, Math.PI / 2], [-21.9, 7.6, -Math.PI / 2], [-15.7, 9.7, -Math.PI / 2], [-18.3, 10.75, Math.PI / 2], [-15.7, 0.2, -Math.PI / 2], [-18.3, 5.4, Math.PI / 2]]) {
+    const f = rand() < 0.6 ? 'southside' : 'lady';
+    add({ name: f === 'lady' ? '赌客' : tag('southside', '小弟'), pos: [x, z], yaw: ry, anim: 'idle', lines: f === 'lady' ? ['来吧来吧来吧……', '这台机器今晚会吐钱的，我能感觉到。', '别站我后面，晦气。'] : L.southside, look: F[f].look() });
   }
+  // 南区头目 + 手下：堵在长廊口
+  add({ name: tag('southside', '“幽灵” 德瑞'), pos: [-13.6, 9.6], yaw: 2.3, anim: 'talk', lines: ['这城里每台机器都欠我一点。', '我数到三，你就当没见过我。', '南区不需要邀请函。'],
+    look: F.southside.look({ hat: 'beanie', hood: true, chain: 'gold', shades: true, top: 0x111111, build: 1.05 }) });
+  add({ name: tag('southside', '打手'), pos: [-14.6, 10.5], yaw: 2.0, anim: 'guard', lines: L.southside, look: F.southside.look({ mask: 'ski', hood: true, build: 1.14 }) });
+  add({ name: tag('southside', '小弟'), pos: [-12.6, 10.6], yaw: 2.8, anim: 'smoke', lines: L.southside, look: F.southside.look({ cigar: true }) });
 
-  // 驻唱歌手
-  add({ name: '驻唱 · 莉莉安', pos: [-17.75, -12.05], y: 0.45, yaw: 0.9, anim: 'sing', look: { dress: 0x8a0d12, hairStyle: 'long', hair: 0x0a0806, skin: 0xf0c9a5, height: 0.98 },
+  // ---- 驻唱 / 舞台
+  add({ name: '驻唱 · 莉莉安', pos: [-17.75, -12.05], y: 0.45, yaw: 0.9, anim: 'sing', look: F.lady.look({ top: 0x8a0d12, bottom: 0x8a0d12, hairColor: 0x0a0806, skin: 0 }),
     lines: ['这首歌，献给今晚输光的人。', '亲爱的，别在这儿爱上任何人。', '雨不停，我就不停。'] });
-  add({ name: '钢琴师', pos: [-19.25, -13.25], y: 0.45, sitH: 0.68, yaw: 0.6 + Math.PI, anim: 'sit', look: { suit: 0x0a0a0a, glasses: true }, lines: ['……'] });
-
-  // 吧台
-  add({ name: '酒保 · 萨尔', pos: [20, 0.5], yaw: -Math.PI / 2, anim: 'idle', look: { suit: 0x0a0a0a, shirt: 0xf4efe6, tie: 0x0a0a0a, mustache: true, hairStyle: 'bald' },
-    lines: ['想喝点什么？', '我只倒酒，不听故事。', '上次有人在这问太多问题，后来就没人见过他了。'] });
-  for (const [z, lady] of [[-3.4, true], [-1.2, false], [2.2, false], [5.5, true]]) {
-    add({ name: lady ? '女客' : '酒客', pos: [16.85, z], yaw: Math.PI / 2, anim: lady ? 'idle' : 'lean', lines: ['敬家族。', '你也是来找老板的？', '这里的威士忌比警察局长还贵。'],
-      look: lady ? { dress: pick([0x0a0a0a, 0x8a0d12, 0xd4a64a]), hairStyle: 'long' } : { suit: pick(suits), hat: true, cigar: R() < 0.5 } });
+  add({ name: '钢琴师', pos: [-19.25, -13.25], y: 0.45, sitH: 0.68, yaw: 0.6 + Math.PI, anim: 'sit', look: F.staff.look({ shades: true }), lines: ['……'] });
+  for (const [x, z, ry, anim] of [[-14.6, -9.6, -2.3, 'idle'], [-15.6, -8.8, -2.5, 'talk'], [-13.4, -11.6, -1.9, 'dance'], [-14.2, -13.2, -1.5, 'idle']]) {
+    const f = anim === 'dance' ? 'lady' : rand() < 0.5 ? 'lady' : 'highroller';
+    add({ name: f === 'lady' ? '听众' : '酒客', pos: [x, z], yaw: ry, anim, look: F[f].look(), lines: f === 'lady' ? L.lady : L.gambler });
   }
-  // 卡座
-  add({ name: '会计', pos: [15.6, 13.7], sitH: 0.6, yaw: Math.PI, anim: 'sit', look: { suit: 0x3a3a40, glasses: true, hairStyle: 'bald' }, lines: ['账面上，我们是一家慈善机构。'] });
-  add({ name: '女伴', pos: [14.6, 13.7], sitH: 0.6, yaw: Math.PI, anim: 'sit', look: { dress: 0xd4a64a, hairStyle: 'long', hair: 0xd8b070 }, lines: ['他答应过今晚带我去海边。'] });
-  add({ name: '议员', pos: [20.5, 13.7], sitH: 0.6, yaw: Math.PI, anim: 'sit', look: { suit: 0x2a2a3a, glasses: true, mustache: true, hair: 0x9a9a9a }, lines: ['我不在这里。你也没见过我。'] });
 
-  // VIP 卡座
-  add({ name: '二当家 · 卢卡', pos: [9.2, -27.7], y: 1.2, sitH: 0.6, yaw: 0, anim: 'sit', look: { suit: 0xf2efe6, tie: 0x8a0d12, hat: 0xf2efe6, hatBand: 0x0a0a0a, cigar: true }, lines: ['老头子在等你。', '今晚有人要还债。', '别碰我的酒。'] });
-  add({ name: '舞女', pos: [10.3, -27.7], y: 1.2, sitH: 0.6, yaw: -0.2, anim: 'sit', look: { dress: 0x0a0a0a, hairStyle: 'long', hair: 0x1a0a06 }, lines: ['你看起来不像这里的人。'] });
-  add({ name: '舞女', pos: [12.1, -25.0], y: 1.2, yaw: 0.4, anim: 'dance', look: { dress: 0xc0141c, hairStyle: 'long', hair: 0xd8b070 }, lines: ['音乐别停~'] });
+  // ---- 吧台：兄弟会的地盘
+  add({ name: '酒保 · 萨尔', pos: [20, 0.5], yaw: -Math.PI / 2, anim: 'idle', look: F.staff.look({ beard: true, hair: 'bald' }),
+    lines: ['想喝点什么？', '我只倒酒，不听故事。', '上次有人在这问太多问题，后来就没人见过他了。'] });
+  for (const [z, f] of [[-3.4, 'lady'], [-1.2, 'bratva'], [2.2, 'bratva'], [5.5, 'lady'], [0.4, 'bratva']]) {
+    add({ name: f === 'lady' ? '女客' : tag('bratva', '兄弟'), pos: [16.85, z], yaw: Math.PI / 2, anim: f === 'lady' ? 'idle' : 'lean', lines: f === 'lady' ? ['敬家族。', '你也是来找老板的？', '这里的威士忌比警察局长还贵。'] : L.bratva,
+      look: F[f].look() });
+  }
+  add({ name: tag('bratva', '“熊” 伊万'), pos: [14.3, -1.6], yaw: 1.2, anim: 'talk', lines: ['你的老板，欠我们一船货。', '我喜欢这里。安静。适合谈判。', '再看我一眼，我就请你喝酒。或者别的。'],
+    look: F.bratva.look({ hair: 'bald', beard: true, beardColor: 0x8a7050, chain: 'silver', build: 1.3, height: 1.08 }) });
+  add({ name: tag('bratva', '保镖'), pos: [13.4, -0.6], yaw: 1.8, anim: 'guard', lines: L.bratva, look: F.bratva.look({ build: 1.25 }) });
+  add({ name: tag('bratva', '保镖'), pos: [13.6, -2.8], yaw: 1.0, anim: 'smoke', lines: L.bratva, look: F.bratva.look({ cigar: true }) });
 
-  // 教父
-  const boss = add({ name: '老板 · Don Varga', pos: [0, -28.55], y: 1.2, yaw: 0, anim: 'sitBoss', lookAtPlayer: false,
-    look: { suit: 0x0a0a0c, shirt: 0xf2efe6, tie: 0x5a0a10, hair: 0xb0b0b0, mustache: true, cigar: true, build: 1.15, pinstripe: true },
+  // ---- 卡座
+  add({ name: '会计', pos: [15.6, 13.7], sitH: 0.6, yaw: Math.PI, anim: 'sit', look: F.staff.look({ top: 0x3a3a40, bottom: 0x3a3a40, hair: 'bald' }), lines: ['账面上，我们是一家慈善机构。'] });
+  add({ name: '女伴', pos: [14.6, 13.7], sitH: 0.6, yaw: Math.PI, anim: 'sit', look: F.lady.look({ top: 0xd4a64a, bottom: 0xd4a64a, hairColor: 0xb08850 }), lines: ['他答应过今晚带我去海边。'] });
+  add({ name: '议员', pos: [20.5, 13.7], sitH: 0.6, yaw: Math.PI, anim: 'sit', look: F.highroller.look({ top: 0x2a2a3a, beard: true, hairColor: 0x9a9a9a, hat: null }), lines: ['我不在这里。你也没见过我。'] });
+  add({ name: tag('soot', '跑腿'), pos: [19.4, 13.7], sitH: 0.6, yaw: Math.PI, anim: 'sit', look: F.soot.look(), lines: L.soot });
+  add({ name: tag('soot', '“剃刀” 托马斯'), pos: [10.6, 9.6], yaw: -2.5, anim: 'smoke', lines: ['以剃刀之名。', '我不赌运气，我赌人。', '告诉你们老板，煤烟巷也想分一杯。'],
+    look: F.soot.look({ top: 0x2a2622, hatColor: 0x1e1c1a, cigar: true, build: 1.02 }) });
+  add({ name: tag('soot', '兄弟'), pos: [11.4, 10.4], yaw: -2.8, anim: 'guard', lines: L.soot, look: F.soot.look() });
+
+  // ---- VIP 卡座：二当家
+  add({ name: tag('varga', '二当家 · 卢卡'), pos: [9.2, -27.7], y: 1.2, sitH: 0.6, yaw: 0, anim: 'sit', look: F.varga.look({ top: 0xf2efe6, hat: 'fedora', hatColor: 0xf2efe6, band: 0x0a0a0a, cigar: true }), lines: ['老头子在等你。', '今晚有人要还债。', '别碰我的酒。'] });
+  add({ name: '舞女', pos: [10.3, -27.7], y: 1.2, sitH: 0.6, yaw: -0.2, anim: 'sit', look: F.lady.look({ top: 0x0a0a0a, bottom: 0x0a0a0a }), lines: ['你看起来不像这里的人。'] });
+  add({ name: '舞女', pos: [12.1, -25.0], y: 1.2, yaw: 0.4, anim: 'dance', look: F.lady.look({ top: 0xc0141c, bottom: 0xc0141c, hairColor: 0xb08850 }), lines: ['音乐别停~'] });
+
+  // ---- 教父
+  const boss = add({ name: '老板 · Don Varga', pos: [0, -28.55], y: 1.2, sitH: 0.62, yaw: 0, anim: 'sitBoss', lookAtPlayer: false,
+    look: F.varga.look({ top: 0x0a0a0c, hair: 'buzz', hairColor: 0xb0b0b0, beard: true, beardColor: 0xb8b8b8, cigar: true, hat: null, shades: false, build: 1.15, skin: 1 }),
     lines: [
       '你迟到了。在这个家族里，时间也是要还的。',
       '这座城市里，每个人都欠我点什么。',
       '我给你的不是工作，是一个家族。',
       '钱是干净的。干净的是我们怎么讲这个故事。',
       '永远别让外人知道你在想什么。',
-      '去楼下转转。替我看着他们。',
+      '去楼下转转。替我看着他们。南区、兄弟会、卡特尔……今晚都来了。',
     ] });
   world.anchors.boss = boss;
-  // 办公室门口保镖
-  add({ name: '保镖', pos: [-1.7, -23.9], y: 1.2, yaw: 0.2, anim: 'guard', look: { suit: 0x0a0a0a, glasses: true, hairStyle: 'bald', build: 1.2, height: 1.05 }, lines: guardLines });
-  add({ name: '保镖', pos: [1.7, -23.9], y: 1.2, yaw: -0.2, anim: 'guard', look: { suit: 0x0a0a0a, glasses: true, build: 1.2, height: 1.05 }, lines: guardLines });
+  for (const [x, ry] of [[-1.7, 0.2], [1.7, -0.2]]) {
+    add({ name: tag('varga', '保镖'), pos: [x, -23.9], y: 1.2, yaw: ry, anim: 'guard', look: F.varga.look({ shades: true, hat: null, hair: 'bald', build: 1.22, height: 1.05, cigar: false }), lines: L.varga });
+  }
+  add({ name: tag('varga', '顾问'), pos: [3.0, -26.4], y: 1.2, yaw: -1.2, anim: 'talk', look: F.varga.look({ hat: null, hairColor: 0x8a8a8a, top: 0x24201c }), lines: ['老板的话，我只说一遍。', '律师费比子弹贵。'] });
 
-  // 点钞房
-  add({ name: '点钞员', pos: [29, -9.95], yaw: 0, anim: 'count', look: { suit: 0x6a6258, shirt: 0xb8b0a0, tie: 0x0a0a0a, glasses: true, hairStyle: 'bald' }, lines: ['……四万三，四万四，别打扰我。', '数错一张，少一根手指。'] });
-  add({ name: '点钞员', pos: [29, -12.25], yaw: Math.PI, anim: 'count', look: { suit: 0x4a4038, shirt: 0xb8b0a0, glasses: true }, lines: ['这些钱今晚就要洗干净。'] });
-  add({ name: '打手', pos: [25.2, -9.4], yaw: -Math.PI / 2, anim: 'guard', look: { suit: 0x2a2420, coat: 0x1a1612, hat: 0x111111, build: 1.25, height: 1.06 }, lines: ['你迷路了？', '数清楚了再拿。'] });
-  add({ name: '打手', pos: [25.2, -12.6], yaw: -Math.PI / 2, anim: 'smoke', look: { suit: 0x2a2420, hat: 0x3a2a1a, cigar: true, build: 1.2 }, lines: guardLines });
-  add({ name: '看门人', pos: [23.0, -9.4], yaw: -Math.PI / 2, anim: 'guard', look: { suit: 0x0a0a0a, glasses: true, build: 1.2 }, lines: ['后面是员工区。', '老板的人？那进吧。'] });
+  // ---- 点钞房
+  add({ name: '点钞员', pos: [29, -9.95], yaw: 0, anim: 'count', look: F.staff.look({ top: 0x5a544c, bottom: 0x3a3630, hair: 'bald' }), lines: ['……四万三，四万四，别打扰我。', '数错一张，少一根手指。'] });
+  add({ name: '点钞员', pos: [29, -12.25], yaw: Math.PI, anim: 'count', look: F.staff.look({ top: 0x4a4038, bottom: 0x3a3630 }), lines: ['这些钱今晚就要洗干净。'] });
+  add({ name: tag('varga', '打手'), pos: [25.2, -9.4], yaw: -Math.PI / 2, anim: 'guard', look: F.varga.look({ hat: 'fedora', build: 1.25, height: 1.06 }), lines: ['你迷路了？', '数清楚了再拿。'] });
+  add({ name: tag('varga', '打手'), pos: [25.2, -12.6], yaw: -Math.PI / 2, anim: 'smoke', look: F.varga.look({ cigar: true, build: 1.2 }), lines: L.varga });
+  add({ name: '看门人', pos: [23.0, -9.4], yaw: -Math.PI / 2, anim: 'guard', look: F.varga.look({ shades: true, hat: null, build: 1.2 }), lines: ['后面是员工区。', '老板的人？那进吧。'] });
 
-  // 大门 / 街道
-  add({ name: '门童', pos: [-3.9, 19.7], yaw: 0.25, anim: 'guard', look: { suit: 0x5a0710, shirt: 0xf2efe6, tie: 0xd4a64a, hat: 0x5a0710, hatBand: 0xd4a64a }, lines: ['晚上好，先生。', '雨很大，快请进。'] });
-  add({ name: '保安', pos: [3.9, 19.7], yaw: -0.25, anim: 'guard', look: { coat: 0x0d0d10, suit: 0x0a0a0a, hat: 0x111111, build: 1.25, height: 1.05 }, lines: guardLines });
-  add({ name: '司机', pos: [-4.0, 25.9], yaw: Math.PI, anim: 'smoke', look: { suit: 0x111111, hat: 0x111111, cigar: true, coat: 0x1a1612 }, lines: ['车随时待命，老板。'] });
+  // ---- 大门 / 街道
+  add({ name: '门童', pos: [-3.9, 19.7], yaw: 0.25, anim: 'guard', look: F.staff.look({ top: 0x5a0710, bottom: 0x1a0a0a, hat: 'fedora', hatColor: 0x5a0710, band: 0xd4a64a }), lines: ['晚上好，先生。', '雨很大，快请进。'] });
+  add({ name: tag('varga', '门卫'), pos: [3.9, 19.7], yaw: -0.25, anim: 'guard', look: F.varga.look({ hat: 'fedora', build: 1.25, height: 1.05 }), lines: L.varga });
+  add({ name: '司机', pos: [-4.0, 25.9], yaw: Math.PI, anim: 'smoke', look: F.varga.look({ hat: 'fedora', cigar: true }), lines: ['车随时待命，老板。'] });
+  // 门外雨里：南区的人在抽烟，卡特尔的车刚到
+  add({ name: tag('southside', '把风'), pos: [-8.6, 21.4], yaw: 0.6, anim: 'smoke', lines: L.southside, look: F.southside.look({ hood: true, cigar: true }) });
+  add({ name: tag('southside', '把风'), pos: [-9.6, 22.2], yaw: 1.4, anim: 'idle', lines: L.southside, look: F.southside.look({ mask: 'ski' }) });
+  add({ name: tag('cartel', '司机'), pos: [8.0, 25.8], yaw: -2.6, anim: 'guard', lines: L.cartel, look: F.cartel.look({ shades: true }) });
 
-  // 走动的人
-  add({ name: '女侍', pos: [3, 2], anim: 'walk', speed: 1.1, look: { dress: 0x0a0a0a, hairStyle: 'long', tray: true, hair: 0x1a0a06 }, pauseAnim: 'tray',
+  // ---- 走动的人
+  add({ name: '女侍', pos: [3, 2], anim: 'walk', speed: 1.1, look: F.lady.look({ top: 0x0a0a0a, bottom: 0x0a0a0a, tray: true }), pauseAnim: 'tray',
     patrol: [[3.5, 2.5], [10.5, 1], [15.8, -2], [10, -6], [3.8, -7.5], [-4, -7], [-10.5, -3], [-12, 2.5], [-4, 2.5]], lines: ['香槟，先生？', '老板请的。'] });
-  add({ name: '女侍', pos: [-3, 12], anim: 'walk', speed: 1.0, look: { dress: 0x8a0d12, hairStyle: 'long', tray: true, hair: 0xd8b070 }, pauseAnim: 'tray',
+  add({ name: '女侍', pos: [-3, 12], anim: 'walk', speed: 1.0, look: F.lady.look({ top: 0x8a0d12, bottom: 0x8a0d12, tray: true }), pauseAnim: 'tray',
     patrol: [[-3.5, 12], [-10.5, 11], [-14.2, 3], [-10.5, 1.5], [-3.5, 3.5], [3.5, 3.5], [10.5, 2.5], [11, 11], [3.5, 12.5]], lines: ['小心脚下。', '今晚的赢家都喝这个。'] });
-  add({ name: '巡场打手', pos: [10, -15], anim: 'walk', speed: 1.4, look: { suit: 0x1a1a22, coat: 0x0d0d10, hat: 0x111111, build: 1.2, gun: true }, pauseAnim: 'guard',
+  add({ name: tag('varga', '巡场'), pos: [10, -15], anim: 'walk', speed: 1.4, look: F.varga.look({ hat: 'fedora', build: 1.2 }), pauseAnim: 'guard',
     patrol: [[10, -15.5], [-10, -15.5], [-11, -6], [-11, 3], [-10, 14], [10, 14], [11, 3], [11, -6]], pause: 2.5, lines: ['眼睛放亮点。', '有人在出千，我闻得到。'] });
-  add({ name: '巡场打手', pos: [-6, 15], anim: 'walk', speed: 1.3, look: { suit: 0x2a2420, hat: 0x3a2a1a, build: 1.15, cigar: true }, pauseAnim: 'smoke',
-    patrol: [[-6, 15.5], [6, 15.5], [6, 11], [-6, 11]], pause: 4, lines: guardLines });
-  add({ name: '醉汉', pos: [12, 10], anim: 'walk', speed: 0.6, look: { suit: 0x3a2a1a, tie: 0x5a0a10, hatBand: 0, hairStyle: 'bald' }, pauseAnim: 'cheer',
+  add({ name: tag('varga', '巡场'), pos: [-6, 15], anim: 'walk', speed: 1.3, look: F.varga.look({ cigar: true, build: 1.15 }), pauseAnim: 'smoke',
+    patrol: [[-6, 15.5], [6, 15.5], [6, 11], [-6, 11]], pause: 4, lines: L.varga });
+  add({ name: tag('southside', '小弟'), pos: [-11, -6], anim: 'walk', speed: 1.25, look: F.southside.look(), pauseAnim: 'idle',
+    patrol: [[-11.5, -6.5], [-12.5, 4.5], [-13.5, 9], [-12, -2]], pause: 3, lines: L.southside });
+  add({ name: '醉汉', pos: [12, 10], anim: 'walk', speed: 0.6, look: F.highroller.look({ top: 0x3a2a1a, hat: null, hair: 'bald' }), pauseAnim: 'cheer',
     patrol: [[10.6, 12.8], [13.2, 9.6], [11.2, 9.2], [13.5, 12.4]], lines: ['我……我今晚赢了……然后又输了……', '嘿！你！借我点钱！'] });
 
   world.people = people;

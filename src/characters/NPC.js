@@ -1,17 +1,17 @@
 // NPC：人物 + 行为（静止动作 / 巡逻 / 跟随路径）+ 台词
 import * as THREE from 'three';
-import { Humanoid } from './Humanoid.js';
+import { createBody } from './body.js';
 
 export class NPC {
   /**
    * @param world
-   * @param cfg { name, look:{...Humanoid opts}, pos:[x,z], yaw, y, anim, patrol:[[x,z],...], speed, lines:[], talk:bool }
+   * @param cfg { name, look:{通用造型，见 factions.js}, pos:[x,z], yaw, y, anim, patrol:[[x,z],...], speed, lines:[], talk:bool }
    */
   constructor(world, cfg) {
     this.world = world;
     this.cfg = cfg;
     this.name = cfg.name || '';
-    this.h = new Humanoid(cfg.look || {});
+    this.h = createBody(cfg.look || {});
     if (cfg.sitH) this.h.sitH = cfg.sitH;
     this.root = this.h.root;
     this.pos = new THREE.Vector3(cfg.pos[0], cfg.y ?? 0, cfg.pos[1]);

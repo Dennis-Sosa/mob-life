@@ -1,0 +1,190 @@
+// 曲库后台服务（Express 5 + multer）
+//   npm run build && npm run server        → http://localhost:8787  （游戏 + 后台 + API 同一个端口）
+//   ADMIN_TOKEN=xxxx npm run server         → 写操作需要 Authorization: Bearer xxxx
+//   不设 ADMIN_TOKEN 时：只允许本机（localhost）写入，方便本地演示
+//
+// API
+//   GET    /api/health                 服务状态
+//   GET    /api/auth                   校验令牌
+//   GET    /api/playlist               读取歌单
+//   PUT    /api/playlist               整体保存（排序 / 改信息 / 绑定场景 / 增删曲目）
+//   POST   /api/tracks/:id/audio       上传或替换音频（multipart, 字段名 file）
+//   DELETE /api/tracks/:id/audio       删除音频（回到占位节拍）
+//   GET    /api/events                 SSE：歌单变更实时推送给所有打开的页面
+//   GET    /uploads/*                  音频文件（支持 Range，可拖动进度）
+import express from 'express';
+import multer from 'multer';
+import { timingSafeEqual } from 'node:crypto';
+import { mkdir, readFile, writeFile, rename, unlink, copyFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { dirname, join, extname, basename } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { cleanPlaylist, isValidId, AUDIO_EXT, MAX_AUDIO_MB } from '../src/music/schema.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = Number(process.env.PORT || 8787);
+const TOKEN = process.env.ADMIN_TOKEN || '';
+const DATA = process.env.DATA_DIR || join(ROOT, 'data');
+const UPLOADS = join(DATA, 'uploads');
+const PLAYLIST = join(DATA, 'playlist.json');
+const DIST = join(ROOT, 'dist');
+
+await mkdir(UPLOADS, { recursive: true });
+if (!existsSync(PLAYLIST)) await copyFile(join(ROOT, 'public', 'playlist.json'), PLAYLIST);
+
+// ---------------------------------------------------------------- 存储 ----
+let cache = null;
+let queue = Promise.resolve();
+async function readPlaylist() {
+  if (!cache) cache = cleanPlaylist(JSON.parse(await readFile(PLAYLIST, 'utf8')));
+  return structuredClone(cache);
+}
+// 写入串行化 + 原子替换（先写临时文件再 rename），避免并发写坏 JSON
+function writePlaylist(mutator) {
+  const job = queue.then(async () => {
+    const cur = await readPlaylist();
+    const next = cleanPlaylist({ ...(await mutator(cur)), updatedAt: new Date().toISOString() });
+    // 指向 /uploads 的地址必须真实存在（防止伪造路径）
+    for (const t of next.tracks) {
+      if (t.src.startsWith('/uploads/') && !existsSync(join(UPLOADS, basename(t.src)))) t.src = '';
+    }
+    const tmp = PLAYLIST + '.tmp';
+    await writeFile(tmp, JSON.stringify(next, null, 1));
+    await rename(tmp, PLAYLIST);
+    cache = next;
+    broadcast(next);
+    return structuredClone(next);
+  });
+  queue = job.catch(() => {});
+  return job;
+}
+async function removeUpload(src) {
+  if (!src || !src.startsWith('/uploads/')) return;
+  await unlink(join(UPLOADS, basename(src))).catch(() => {});
+}
+
+// ---------------------------------------------------------------- SSE -----
+const clients = new Set();
+function broadcast(pl) {
+  const msg = `event: playlist\ndata: ${JSON.stringify(pl)}\n\n`;
+  for (const res of clients) res.write(msg);
+}
+
+// ---------------------------------------------------------------- 鉴权 ----
+function isLoopback(req) {
+  const ip = req.socket.remoteAddress || '';
+  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
+}
+function auth(req, res, next) {
+  if (TOKEN) {
+    const got = Buffer.from((req.get('authorization') || '').replace(/^Bearer\s+/i, ''));
+    const want = Buffer.from(TOKEN);
+    if (got.length === want.length && timingSafeEqual(got, want)) return next();
+    return res.status(401).json({ error: '令牌无效：请在后台右上角填写 ADMIN_TOKEN' });
+  }
+  if (isLoopback(req)) return next();
+  return res.status(403).json({ error: '服务器未设置 ADMIN_TOKEN，只允许本机修改。部署到公网请设置 ADMIN_TOKEN 环境变量。' });
+}
+
+// ---------------------------------------------------------------- 上传 ----
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: UPLOADS,
+    // 文件名完全由服务器生成：<曲目id>-<时间戳><扩展名>，杜绝路径穿越
+    filename: (req, file, cb) => cb(null, `${req.params.id}-${Date.now().toString(36)}${extname(file.originalname).toLowerCase()}`),
+  }),
+  limits: { fileSize: MAX_AUDIO_MB * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const ext = extname(file.originalname).toLowerCase();
+    if (!AUDIO_EXT.includes(ext)) return cb(Object.assign(new Error(`不支持的格式 ${ext}`), { status: 415 }));
+    if (file.mimetype && !/^(audio\/|video\/webm|application\/octet-stream)/.test(file.mimetype)) return cb(Object.assign(new Error('不是音频文件'), { status: 415 }));
+    cb(null, true);
+  },
+});
+
+// ---------------------------------------------------------------- 路由 ----
+const app = express();
+app.disable('x-powered-by');
+app.use((req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
+
+app.get('/api/health', async (req, res) => {
+  const pl = await readPlaylist();
+  res.json({ ok: true, auth: TOKEN ? 'token' : 'localhost', tracks: pl.tracks.length, withAudio: pl.tracks.filter(t => t.src).length });
+});
+app.get('/api/auth', auth, (req, res) => res.json({ ok: true }));
+app.get('/api/playlist', async (req, res) => { res.set('Cache-Control', 'no-store'); res.json(await readPlaylist()); });
+
+app.put('/api/playlist', auth, express.json({ limit: '512kb' }), async (req, res, next) => {
+  try {
+    if (!Array.isArray(req.body?.tracks) || !req.body.tracks.length) return res.status(400).json({ error: '歌单至少要有一首歌' });
+    const before = await readPlaylist();
+    const next_ = await writePlaylist(() => req.body);
+    // 被删掉的曲目 / 被换掉的音频：清理磁盘上的旧文件
+    const keep = new Set(next_.tracks.map(t => t.src));
+    for (const t of before.tracks) if (!keep.has(t.src)) await removeUpload(t.src);
+    res.json(next_);
+  } catch (e) { next(e); }
+});
+
+app.post('/api/tracks/:id/audio', auth, (req, res, next) => {
+  if (!isValidId(req.params.id)) return res.status(400).json({ error: '曲目 id 不合法' });
+  next();
+}, upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: '没有收到文件（字段名应为 file）' });
+    let old = '';
+    const pl = await writePlaylist((cur) => {
+      const t = cur.tracks.find(x => x.id === req.params.id);
+      if (!t) throw Object.assign(new Error('曲目不存在'), { status: 404 });
+      old = t.src; t.src = '/uploads/' + req.file.filename;
+      return cur;
+    }).catch(async (e) => { await unlink(req.file.path).catch(() => {}); throw e; });
+    await removeUpload(old);
+    res.json({ ok: true, src: '/uploads/' + req.file.filename, playlist: pl });
+  } catch (e) { next(e); }
+});
+
+app.delete('/api/tracks/:id/audio', auth, async (req, res, next) => {
+  try {
+    let old = '';
+    const pl = await writePlaylist((cur) => {
+      const t = cur.tracks.find(x => x.id === req.params.id);
+      if (!t) throw Object.assign(new Error('曲目不存在'), { status: 404 });
+      old = t.src; t.src = ''; return cur;
+    });
+    await removeUpload(old);
+    res.json({ ok: true, playlist: pl });
+  } catch (e) { next(e); }
+});
+
+app.get('/api/events', (req, res) => {
+  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
+  res.flushHeaders();
+  res.write(': connected\n\n');
+  clients.add(res);
+  const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+  req.on('close', () => { clearInterval(ping); clients.delete(res); });
+});
+
+app.use('/uploads', express.static(UPLOADS, { fallthrough: false, maxAge: '7d', immutable: true }));
+// 本机已下载的写实人物资源（npm run fetch-assets）；没有的话前端会自动从原始出处加载
+const MODELS = join(ROOT, 'public', 'models');
+if (existsSync(MODELS)) app.use('/models', express.static(MODELS));
+if (existsSync(DIST)) app.use(express.static(DIST, { index: 'index.html' }));
+else app.get('/', (req, res) => res.type('text').send('先运行 npm run build 生成 dist/，或用 npm run dev（Vite 会把 /api 代理到本服务）。'));
+
+app.use('/api', (req, res) => res.status(404).json({ error: '没有这个接口' }));
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : err.type === 'entity.too.large' ? 413 : 500);
+  const msg = err.code === 'LIMIT_FILE_SIZE' ? `文件超过 ${MAX_AUDIO_MB} MB` : err.message || '服务器错误';
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: msg });
+});
+
+app.listen(PORT, () => {
+  console.log(`黑曜皇庭 · 曲库后台  http://localhost:${PORT}   后台：http://localhost:${PORT}/admin.html`);
+  console.log(TOKEN ? '写操作需要 ADMIN_TOKEN' : '未设置 ADMIN_TOKEN：仅本机可修改歌单');
+  console.log('数据目录：' + DATA);
+});
+export { app };

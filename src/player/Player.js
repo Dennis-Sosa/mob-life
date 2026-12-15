@@ -1,7 +1,7 @@
 // 第三人称玩家：WASD 移动 + 鼠标 360° 环绕相机 + 弹簧臂避障 + 触屏摇杆
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
-import { Humanoid } from '../characters/Humanoid.js';
+import { createBody } from '../characters/body.js';
 import { lerpAngle } from '../characters/NPC.js';
 
 export class Player {
@@ -10,9 +10,11 @@ export class Player {
     this.world = world;
     this.camera = camera;
     this.dom = dom;
-    this.h = new Humanoid({
-      suit: 0x1a1a1f, pinstripe: true, shirt: 0x0d0d0f, tie: 0x8a0d12,
-      coat: 0x15110e, hat: 0x0d0d0f, hatBand: 0x8a0d12, skin: 0xd9a882, hair: 0x120a06, build: 1.06, height: 1.02,
+    // 主角：炭灰细条纹西装 + 黑礼帽红帽带 + 络腮胡（写实资源缺失时自动回退程序化人物）
+    this.h = createBody({
+      sex: 'm', skin: 1, top: 0x1c1c22, bottom: 0x16161a, shoes: 0x0a0808, hat: 'fedora', hatColor: 0x0d0d0f, band: 0x8a0d12,
+      hair: 'buzz', hairColor: 0x120a06, beard: true, beardColor: 0x1a120c, height: 1.02, build: 1.06,
+      pinstripe: true, shirt: 0x0d0d0f, tie: 0x8a0d12, coat: 0x15110e,
     });
     this.root = this.h.root;
     world.scene.add(this.root);

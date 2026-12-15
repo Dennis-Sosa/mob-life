@@ -5,6 +5,10 @@ import { createRenderer, addFloorReflection } from './core/renderer.js';
 import { bakeStatic } from './core/bake.js';
 import { World } from './world/World.js';
 import { buildCasino } from './world/casino.js';
+import { loadKit } from './characters/rpmKit.js';
+import { setKit } from './characters/body.js';
+import { AvatarLOD } from './characters/Avatar.js';
+import { createStore } from './music/store.js';
 import { Player } from './player/Player.js';
 import { Tour } from './camera/Tour.js';
 import { HUD } from './ui/HUD.js';
@@ -32,6 +36,9 @@ async function boot() {
   const { renderer, scene, camera, composer, bloom, grade } = createRenderer($('app'));
   const hud = new HUD();
   const audio = new AudioEngine();
+  // 曲库：有 Node 后台走 API，否则存在浏览器本地
+  audio.store = await createStore();
+  console.info('[Obsidian Royale] 曲库模式：' + audio.store.mode);
   const world = new World(scene);
 
   // ----------------------------------------------------------- 游戏状态 ---
@@ -61,6 +68,18 @@ async function boot() {
     },
   };
   hud.setCash(game.cash);
+
+  // 写实人物（Ready Player Me + 动捕）。加载失败 / 被禁用（#mannequin）时回退程序化人物
+  if (!location.hash.includes('mannequin')) {
+    setLoad(14, '人物入场：读取写实模型与动作捕捉……');
+    try {
+      const kit = await loadKit((p) => setLoad(14 + p * 10));
+      setKit(kit);
+      console.info('[Obsidian Royale] 写实人物已加载，来源：' + kit.source);
+    } catch (e) {
+      console.warn('[Obsidian Royale] 写实人物加载失败，回退程序化人物：', e.message);
+    }
+  }
 
   setLoad(25, '布置赌桌……');
   await frame();
@@ -93,6 +112,7 @@ async function boot() {
   // 大理石镜面反射
   const refl = addFloorReflection(scene, 48, 48, 0, -6);
   if (refl) scene.traverse((o) => { if (o.userData.noReflect) refl.userData.hide.push(o); });
+  if (refl) refl.userData.people = [...world.npcs.map(n => [n.root, n.h.mesh]), [player.root, player.h.mesh]].filter(([, m]) => m);
   // 环境反射：从赌场中心拍一张全景作为金属/漆面的反射源
   const pmrem = new THREE.PMREMGenerator(renderer);
   if (refl) refl.visible = false;
@@ -113,8 +133,37 @@ async function boot() {
   document.body.classList.add('ready');
   $('loading').classList.add('off');
 
+  // ----------------------------------------------------------- 正在播放 ---
+  const CUE_NAMES = { street: '雨夜街道', entrance: '进门 → 大厅', main: '主厅', roulette: '中央轮盘', slots: '头奖长廊', stage: '夜莺舞台', bar: '夜曲酒吧', lounge: '卡座区', counting: '点钞房', vip: 'VIP 贵宾层', office: '教父办公室' };
+  audio.onNowPlaying = (t, kind) => {
+    $('npTitle').textContent = `${t.title} — ${t.artist}`;
+    const sub = [t.source, t.cue ? '场景：' + CUE_NAMES[t.cue] : ''].filter(Boolean).join(' · ');
+    $('npSub').textContent = sub;
+    if (kind === 'beat' || kind === 'error') { const b = document.createElement('b'); b.textContent = (sub ? ' · ' : '') + (kind === 'error' ? '音频加载失败，' : '') + '占位节拍（后台上传音频后替换）'; $('npSub').append(b); }
+    $('np').classList.add('on');
+    admin?.renderList();
+  };
+  $('npNext').addEventListener('click', () => { audio.init(); audio.music.next(); });
+
+  // ----------------------------------------------------------- 曲库后台 ---
+  let admin = null;
+  async function openAdmin() {
+    if (!admin) {
+      const { AdminPanel } = await import('./music/AdminPanel.js');
+      audio.init();
+      await audio.musicReady;
+      admin = new AdminPanel($('adminOverlay'), audio.store, { director: audio.music, onClose: () => { if (mode === 'free') player.enabled = true; } });
+    }
+    if (document.pointerLockElement) document.exitPointerLock();
+    player.enabled = false;
+    admin.open();
+  }
+  $('btnPlaylist').addEventListener('click', openAdmin);
+  $('btnPlaylistMenu').addEventListener('click', openAdmin);
+
   function beginTour() {
-    audio.init(); audio.resume(); audio.startMusic();
+    audio.init(); audio.resume();
+    audio.musicReady?.then(() => audio.music.startTour(CONFIG.audio.tourCues));
     menu.classList.add('off');
     mode = 'tour';
     document.body.classList.add('touring');
@@ -129,10 +178,11 @@ async function boot() {
     player.computeCamera(1, true);
     hud.toast('点击画面锁定视角 · WASD 移动 · E 交互 · H 帮助');
     lastZone = null;
+    audio.startMusic(zoneAt(player.pos));
   }
   $('btnTour').addEventListener('click', () => { audio.init(); audio.play('ui'); beginTour(); });
   $('btnFree').addEventListener('click', () => {
-    audio.init(); audio.resume(); audio.startMusic(); audio.play('ui');
+    audio.init(); audio.resume(); audio.play('ui');
     menu.classList.add('off'); enterFree();
   });
   $('btnSkip').addEventListener('click', () => tour.skip());
@@ -144,17 +194,16 @@ async function boot() {
     location.reload();
   });
   $('btnMusic').addEventListener('click', () => { audio.init(); const on = audio.toggleMusic(); $('btnMusic').classList.toggle('muted', !on); });
-  $('fileMusic').addEventListener('change', (e) => {
-    const f = e.target.files?.[0]; if (!f) return;
-    audio.loadFile(f).then(() => hud.toast('BGM 已替换：' + f.name)).catch(() => hud.toast('这个文件放不了', 'lose'));
-  });
   $('btnHelp').addEventListener('click', () => $('help').classList.toggle('on'));
   $('help').addEventListener('click', () => $('help').classList.remove('on'));
 
   // ----------------------------------------------------------- 按键 -------
   addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT') return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (!$('adminOverlay').hidden) { if (e.code === 'Escape') admin?.close(); return; }
     audio.resume();
+    if (e.code === 'KeyP') { openAdmin(); return; }
+    if (e.code === 'KeyN' && audio.ready) { audio.music.next(); return; }
     if (mode === 'tour' && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) { tour.skip(); return; }
     if (mode !== 'free') { if (mode === 'menu' && e.code === 'Enter') beginTour(); return; }
     if (e.code === 'KeyE') interact();
@@ -166,6 +215,7 @@ async function boot() {
       player.pos.set(CONFIG.player.spawn.x, 0, CONFIG.player.spawn.z); player.pos.y = world.groundAt(player.pos.x, player.pos.z);
       player.yaw = player.camYaw = CONFIG.player.spawn.yaw; player.camPitch = -0.12;
       const pose = player.computeCamera(1, true);
+      audio.music?.startTour(CONFIG.audio.tourCues);
       tour.start({ pos: pose.pos.clone(), target: pose.target.clone() }, () => enterFree());
     }
   });
@@ -197,6 +247,10 @@ async function boot() {
       const line = n.nextLine();
       if (line) { hud.bubble(n, line, 4); audio.play('ui'); }
       n.speechCooldown = 6;
+      // 站着的人说话时换成说话动作（动捕），4 秒后恢复
+      if (!n.patrol && ['idle', 'guard', 'smoke'].includes(n.anim)) {
+        n.h.setAnim('talk'); clearTimeout(n._talkT); n._talkT = setTimeout(() => n.h.setAnim(n.anim), 4000);
+      }
     }
   }
 
@@ -235,6 +289,7 @@ async function boot() {
     const t = timer.getElapsed();
 
     world.update(dt, t);
+    AvatarLOD.frame++; AvatarLOD.cam.copy(camera.position);
     for (const n of world.npcs) n.update(dt, mode === 'free' ? player.pos : null);
     player.update(dt);
 
@@ -245,6 +300,7 @@ async function boot() {
       camera.lookAt(0, 5.5, 18);
     } else if (mode === 'tour') {
       tour.update(dt);
+      if (audio.ready) audio.music.tourTime(tour.t);
     } else {
       player.applyCamera();
       if (game.drunk > 0) camera.rotateZ(Math.sin(t * 0.8) * 0.05 * Math.min(1, game.drunk));
@@ -252,6 +308,7 @@ async function boot() {
       hud.prompt(focus ? (focus.type === 'it' ? focus.it.label() : `[E] 与 ${focus.n.name} 交谈`) : null);
       // 区域标题
       const z = zoneAt(player.pos);
+      if (audio.ready) audio.music.setZone(z);
       if (z !== lastZone) { zoneHold += dt; if (zoneHold > 0.35) { lastZone = z; zoneHold = 0; hud.zone(...ZONES[z]); } } else zoneHold = 0;
       // NPC 主动搭话
       chatterCD -= dt;

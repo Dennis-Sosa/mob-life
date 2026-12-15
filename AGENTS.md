@@ -1,7 +1,8 @@
 # AGENTS.md — 给接手这个项目的 AI agent
 
 ## 一句话
-Three.js + WebAudio 的 360° 黑帮赌场体验。Vite 构建，无外部素材，所有东西程序生成。先跑 `npm install && npm run dev`。
+Three.js + WebAudio 的 360° 黑帮赌场体验。Vite 构建。建筑 / 道具 / 音效程序生成；人物是 Ready Player Me 写实头像 + 动捕；BGM 是可后台管理的 30 首歌单。
+先跑 `npm install && npm run fetch-assets`，然后 `npm run server` + `npm run dev`（两个终端）。
 
 ## 约定
 - **调参只改 `src/config.js`**。新增可调参数时也放进去，并写中文注释。
@@ -15,10 +16,19 @@ Three.js + WebAudio 的 360° 黑帮赌场体验。Vite 构建，无外部素材
 - 交互点：`world.addInteractable({ pos, radius, label: () => string, action: () => {} })`。
 - 相机避障：把挡视线的大物体 push 进 `world.camBlockers`。
 - `game` 对象（`main.js`）提供 `spend / earn / toast / say / sfx / moneyRain / drink / music.boost`。
+- **人物**：新增 NPC 用 `add({ name, pos:[x,z], yaw, anim, look: FACTIONS.xxx.look({...覆盖}) })`（`world/casino.js → buildPeople`）。
+  `anim` 可选：idle / walk / talk / dance / cheer / sit / sitBoss / deal / guard / smoke / lean / count / tray / sing。坐姿用 `sitH`（髋部离地高度）。
+  造型字段见 `characters/factions.js` 顶部注释。不要直接 `new Humanoid()`，统一走 `characters/body.js → createBody(look)`，它会在写实资源不可用时自动回退。
+- 新姿势：在 `Avatar._pose()` 里用 `_aim(骨骼, 子骨骼, 角色空间方向)` / `_rot(骨骼, 轴, 角度)`，方向是角色空间（+z 面朝、+x 角色左手边）。
+- 新配饰：在 `rpmKit.js → makeAccessories()` 里加，构造在绑定空间（站立 Y 向上、米），刚性绑到一根骨骼，会自动并进同一个网格（不增加 draw call）。
+- 第三方模型 / 动作**不能提交**（`public/models/` 已 gitignore，授权见 CREDITS.md）。
+- **音乐**：歌单结构和校验在 `music/schema.js`（前后端共用，改字段两边一起生效）。场景名与 `main.js → zoneAt()` 返回值一致。
+  不要提交任何音频文件；`data/` 是后台运行时数据，已 gitignore。
 
 ## 性能预算
-- 目前：约 65 个 NPC、合批后约 250 个静态网格、主视角 1,300~1,700 draw call（含镜面反射 + 阴影 + Bloom）。
-- 人物在 `Humanoid._skin()` 里被烘焙成单个 SkinnedMesh（每人 1 draw call），新增人物部件请继续走 `part()`，会自动合并。
+- 目前：约 97 个 NPC、合批后约 250 个静态网格、主视角约 1,450 draw call（含镜面反射 + 阴影 + Bloom），约 300 万三角形/帧。
+- 写实人物每人 1 draw call（`rpmKit.js` 合并子网格 + 图集）；远处（>16 m / >30 m）动画降频 2× / 4×；>14 m 不进地面镜面反射。
+- 人偶回退方案在 `Humanoid._skin()` 里烘焙成单个 SkinnedMesh。
 - 新增灯光要谨慎：每个 PointLight 都会增加所有标准材质的片元开销。优先用自发光材质 + Bloom 伪造光源。
 - `main.js` 里有自适应分辨率：平均帧时间 > 30ms 会逐级降低像素比。
 
@@ -27,8 +37,11 @@ Three.js + WebAudio 的 360° 黑帮赌场体验。Vite 构建，无外部素材
 - `OR.beginTour()` 开始一镜到底；`OR.tour.t = 秒数` 跳转
 - `OR.enterFree()` 直接进入自由模式
 - `OR.player.pos.set(x, y, z)` 传送
+- `OR.audio.music.play('t07')` 播某首；`OR.audio.music.next()`；`OR.audio.store.mode`
+- 帮派造型陈列：`/tools/lineup.html?a=idle,sit,guard,smoke&f=varga,southside,cartel`
 
 ## 已知限制 / TODO
-- 人物是程序化的"人偶"风格；换成 glTF 角色时保持 `Humanoid` 的 `root` / `setAnim()` / `update(dt, speed)` 接口即可。
+- 男性写实底模只有一套西装，帮派靠配色 / 帽子 / 头套 / 链子 / 体型区分；有更多 RPM 底模时在 `assets.js` 里加 `BASES` 即可。
+- Claude Artifact 等禁止外部请求的环境里写实人物加载不了，会自动用人偶。
 - NPC 巡逻路径是手写折线，不做寻路，不和玩家碰撞。
 - 21 点 / 德州目前只是布景，没有玩法。

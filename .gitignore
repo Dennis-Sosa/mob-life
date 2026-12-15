@@ -1,5 +1,9 @@
-node_modules/
-dist/
-dist-single/
+node_modules
+dist
+dist-single
+# 第三方写实人物资源（npm run fetch-assets 下载，授权不允许再分发）
+public/models/
+# 曲库后台数据（上传的音频 + 歌单）
+data/
 .DS_Store
 *.log

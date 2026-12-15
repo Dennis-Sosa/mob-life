@@ -118,10 +118,13 @@ export const CONFIG = {
     musicVolume: 0.75,
     sfxVolume: 0.9,
     ambienceVolume: 0.35,
-    bpm: 124,
-    // 想换成自己的 BGM：把 mp3 放进 public/audio/ 并填写路径，如 './audio/my-track.mp3'
-    // 也可以在游戏内右下角"载入 BGM"直接选择本地音乐文件
-    customTrackUrl: null,
+    // 一镜到底的音乐提示（秒 → 场景）。场景绑定哪首歌在“曲库后台”里改（按 P 或 admin.html）
+    // 13 秒左右镜头穿过大门：In My Dark Fitted 从进门一直铺到大厅
+    tourCues: [
+      { at: 0, cue: 'street' },
+      { at: 11.5, cue: 'entrance' },
+      { at: 86, cue: 'office' },
+    ],
   },
 
   // ---------------------------------------------------------------- 玩法 ----

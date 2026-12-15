@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>黑曜皇庭 · Obsidian Royale</title>
-  <meta name="claude:search" content="An immersive 3D mafia casino you can explore in your browser. It opens with a 96-second one-take cinematic camera flight from a rainy neon street through roulette, slots, the bar, a hidden counting room and the boss's office, then hands you third-person control. Dark, gilded noir style with characters and generated music. Also called a gangster casino walkthrough or 360° interactive environment." />
+  <meta name="claude:search" content="An immersive 3D mafia casino you can explore in your browser. It opens with a 96-second one-take cinematic camera flight from a rainy neon street through roulette, slots, the bar, a hidden counting room and the boss's office, then hands you third-person control. Dark, gilded noir style with realistic motion-captured gang members from six fictional crews, and a 30-track rap and film-soundtrack playlist that cues by zone and is managed in a built-in admin panel. Also called a gangster casino walkthrough or 360° interactive environment." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Noto+Serif+SC:wght@400;700;900&display=swap" rel="stylesheet" />
@@ -33,6 +33,7 @@
       </div>
       <div class="menu-foot">
         <button id="btnQuality" class="link">画质：高</button>
+        <button id="btnPlaylistMenu" class="link">曲库后台 · 30 首</button>
         <span>建议佩戴耳机 · 桌面端体验最佳</span>
       </div>
     </div>
@@ -60,10 +61,14 @@
     <div class="cash-box"><span class="cash-label">筹码</span><span id="cash">$0</span></div>
     <div class="hud-btns">
       <button id="btnMusic" class="icon" title="音乐开关 (B)">♫</button>
-      <label class="icon file" title="载入你自己的 BGM（mp3 / wav）">⇪<input id="fileMusic" type="file" accept="audio/*" /></label>
+      <button id="btnPlaylist" class="icon" title="曲库后台 (P)">≣</button>
       <button id="btnHelp" class="icon" title="操作说明 (H)">?</button>
     </div>
   </div>
+  <!-- 正在播放 -->
+  <div id="np" aria-live="polite"><span class="eq"><i></i><i></i><i></i></span><span class="np-t" id="npTitle"></span><span class="np-s" id="npSub"></span><button id="npNext">N 下一首 · P 曲库</button></div>
+  <!-- 曲库后台浮层 -->
+  <div id="adminOverlay" hidden></div>
   <button id="btnSkip" class="btn ghost">跳过开场 ▸▸</button>
   <button id="touchE" class="touch-e">E</button>
 
@@ -76,6 +81,7 @@
         <li><kbd>鼠标</kbd> 点击画面后 360° 环视　<kbd>滚轮</kbd> 拉近 / 拉远</li>
         <li><kbd>E</kbd> 交互：轮盘、老虎机、吧台、老板、搭话</li>
         <li><kbd>M</kbd> 撒钱　<kbd>C</kbd> 切换过肩视角　<kbd>B</kbd> 音乐开关</li>
+        <li><kbd>N</kbd> 下一首　<kbd>P</kbd> 曲库后台：排序 / 上传替换音频 / 绑定场景</li>
         <li><kbd>T</kbd> 重播一镜到底开场　<kbd>空格</kbd> 跳过开场</li>
         <li>触屏：左半屏摇杆移动，右半屏拖动转视角</li>
       </ul>

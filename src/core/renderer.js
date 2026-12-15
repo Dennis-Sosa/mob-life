@@ -162,8 +162,14 @@ export function addFloorReflection(scene, w, d, x, z) {
   refl.onBeforeRender = function (renderer, sc, cam, ...rest) {
     const hide = refl.userData.hide;
     for (const o of hide) o.visible = false;
+    // 远处人物不进镜面（每个写实人物 ~1.5 万三角形，镜面再画一遍很贵）
+    const far = [];
+    for (const [root, mesh] of refl.userData.people || []) {
+      if (mesh.visible && root.position.distanceToSquared(cam.position) > 196) { mesh.visible = false; far.push(mesh); }
+    }
     orig.call(this, renderer, sc, cam, ...rest);
     for (const o of hide) o.visible = true;
+    for (const m of far) m.visible = true;
   };
   scene.add(refl);
   return refl;
