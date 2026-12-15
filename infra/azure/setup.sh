@@ -9,7 +9,8 @@
 #   - Storage Account + 文件共享 mob-life-data   存歌单和上传的音频，几分钱
 #   - Container Apps 环境 + 应用 mob-life        没人访问时缩到 0，免费额度内基本不花钱
 #   - 一个托管身份（让应用从 ACR 拉镜像）
-#   - Entra 应用 github-mob-life + 联合凭据      GitHub Actions 用 OIDC 登录，GitHub 里不存任何 Azure 密码
+#   - 托管身份 mob-life-github + 联合凭据      GitHub Actions 用 OIDC 登录，GitHub 里不存任何 Azure 密码
+#                                                （不需要「应用注册」权限，学校目录下也能用）
 #
 # 可选环境变量：LOCATION（默认 eastus）、RG、APP、GITHUB_REPO
 # 结束时会打印：网站地址、曲库后台口令（ADMIN_TOKEN）、要填到 GitHub 的 Variables。
@@ -26,8 +27,19 @@ ENV_NAME="${ENV_NAME:-mob-life-env}"
 IDENTITY="${IDENTITY:-mob-life-pull}"
 SHARE="mob-life-data"
 STORAGE_LINK="mobdata"          # Container Apps 环境里对这个文件共享的称呼
-AAD_APP="github-mob-life"
+GH_IDENTITY="mob-life-github"   # GitHub Actions 部署用的身份
 
+# 给托管身份授权：已有就跳过；新建的身份要过一会儿才能被授权，失败就重试
+grant() {
+  local pid=$1 role=$2 scope=$3 i
+  for i in 1 2 3 4 5 6 7 8; do
+    [ -n "$(az role assignment list --assignee "$pid" --role "$role" --scope "$scope" --query "[0].id" -o tsv 2>/dev/null)" ] && return 0
+    az role assignment create --assignee-object-id "$pid" --assignee-principal-type ServicePrincipal \
+      --role "$role" --scope "$scope" -o none 2>/dev/null && return 0
+    echo "等待身份生效后重试授权 $role（$i/8）…"; sleep 15
+  done
+  echo "授权 $role 失败：请确认你是这个订阅的「所有者」，然后重新运行本脚本"; exit 1
+}
 say() { printf '\n\033[1;33m▶ %s\033[0m\n' "$*"; }
 exists() { "$@" >/dev/null 2>&1; }
 
@@ -73,8 +85,7 @@ say "托管身份 $IDENTITY（AcrPull）"
 exists az identity show -n "$IDENTITY" -g "$RG" || az identity create -n "$IDENTITY" -g "$RG" -l "$LOCATION" -o none
 UAMI_ID=$(az identity show -n "$IDENTITY" -g "$RG" --query id -o tsv)
 UAMI_PID=$(az identity show -n "$IDENTITY" -g "$RG" --query principalId -o tsv)
-exists az role assignment create --assignee-object-id "$UAMI_PID" --assignee-principal-type ServicePrincipal \
-  --role AcrPull --scope "$ACR_ID" || true
+grant "$UAMI_PID" AcrPull "$ACR_ID"
 
 if exists az containerapp show -n "$APP" -g "$RG"; then
   say "应用 $APP 已存在，保留现有口令和数据"
@@ -147,10 +158,12 @@ EOF
 fi
 FQDN=$(az containerapp show -n "$APP" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
 
-say "GitHub Actions 的 OIDC 登录（$AAD_APP）"
-APP_ID=$(az ad app list --display-name "$AAD_APP" --query "[0].appId" -o tsv)
-[ -n "$APP_ID" ] || APP_ID=$(az ad app create --display-name "$AAD_APP" --query appId -o tsv)
-exists az ad sp show --id "$APP_ID" || az ad sp create --id "$APP_ID" -o none
+say "GitHub Actions 的 OIDC 登录（托管身份 $GH_IDENTITY）"
+# 用资源组里的托管身份，而不是 Entra「应用注册」：学校 / 公司目录通常不允许普通用户创建应用注册，
+# 托管身份只需要订阅权限。GitHub 里同样不存任何密码。
+exists az identity show -n "$GH_IDENTITY" -g "$RG" || az identity create -n "$GH_IDENTITY" -g "$RG" -l "$LOCATION" -o none
+GH_CLIENT_ID=$(az identity show -n "$GH_IDENTITY" -g "$RG" --query clientId -o tsv)
+GH_PID=$(az identity show -n "$GH_IDENTITY" -g "$RG" --query principalId -o tsv)
 
 # 2026-07-15 之后新建的仓库，OIDC token 的 sub 带数字 ID（repo:<owner>@<owner_id>/<repo>@<repo_id>）；
 # 老格式也加上，两种都能登录。只信任 main 分支。
@@ -159,25 +172,20 @@ if IDS=$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPO}" | python3 -c \
   'import sys,json;d=json.load(sys.stdin);print("repo:%s@%s/%s@%s"%(d["owner"]["login"],d["owner"]["id"],d["name"],d["id"]))'); then
   SUBJECTS+=("${IDS}:ref:refs/heads/main")
 fi
-HAVE=$(az ad app federated-credential list --id "$APP_ID" --query "[].subject" -o tsv)
+HAVE=$(az identity federated-credential list --identity-name "$GH_IDENTITY" -g "$RG" --query "[].subject" -o tsv)
 for S in "${SUBJECTS[@]}"; do
   grep -qxF "$S" <<<"$HAVE" && continue
   NAME=$(printf '%s' "$S" | tr ':/@.' '----' | cut -c1-120)
-  az ad app federated-credential create --id "$APP_ID" -o none --parameters "{
-    \"name\": \"$NAME\", \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"$S\", \"audiences\": [\"api://AzureADTokenExchange\"] }"
+  az identity federated-credential create --name "$NAME" --identity-name "$GH_IDENTITY" -g "$RG" \
+    --issuer https://token.actions.githubusercontent.com --subject "$S" --audiences api://AzureADTokenExchange -o none
 done
 
 # 最小权限：只能管这个资源组、往这个 ACR 推镜像
-for i in 1 2 3 4 5 6; do
-  if az role assignment create --assignee "$APP_ID" --role Contributor --scope "$RG_ID" -o none 2>/dev/null &&
-     az role assignment create --assignee "$APP_ID" --role AcrPush --scope "$ACR_ID" -o none 2>/dev/null; then break; fi
-  [ "$i" = 6 ] && { echo "角色分配失败，请稍后重新运行本脚本"; exit 1; }
-  sleep 20   # 新建的服务主体要过一会儿才能被授权
-done
+grant "$GH_PID" Contributor "$RG_ID"
+grant "$GH_PID" AcrPush "$ACR_ID"
 
 declare -A VARS=(
-  [AZURE_CLIENT_ID]="$APP_ID" [AZURE_TENANT_ID]="$TENANT" [AZURE_SUBSCRIPTION_ID]="$SUB"
+  [AZURE_CLIENT_ID]="$GH_CLIENT_ID" [AZURE_TENANT_ID]="$TENANT" [AZURE_SUBSCRIPTION_ID]="$SUB"
   [AZURE_RG]="$RG" [ACR_NAME]="$ACR" [AZURE_APP]="$APP"
 )
 SET_BY_GH=0
@@ -206,7 +214,7 @@ else
   echo "然后 Actions → deploy-azure → Run workflow。以后每次推送到 main 都会自动上线。"
 fi
 echo
-echo "不想要了：az group delete -n $RG --yes && az ad app delete --id $APP_ID"
+echo "不想要了：az group delete -n $RG --yes   （所有资源连同两个身份一起删除）"
 }
 
 main "$@"
