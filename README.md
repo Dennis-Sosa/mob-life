@@ -2,6 +2,8 @@
 
 **第一章 · 黑曜皇庭 OBSIDIAN ROYALE**
 
+▶ **在线体验：https://dennis-sosa.github.io/mob-life/** · 曲库后台：https://dennis-sosa.github.io/mob-life/admin.html （桌面浏览器 + 耳机效果最佳）
+
 > 雨夜的霓虹、轮盘的回响、吧台后那扇不存在的门。
 > Mob Life 是一个可以在浏览器里 360° 沉浸体验的黑帮世界。第一个场景是黑帮赌场“黑曜皇庭”——先用 **一镜到底** 的长镜头穿过整座赌场，然后把控制权交给你，第三人称自由巡视。
 
@@ -207,7 +209,8 @@ tools/lineup.html        帮派造型陈列页（npm run dev 后打开 /tools/li
 ## 部署
 
 - **带后台**（推荐面试演示）：任何能跑 Node 的地方（Render / Railway / Fly.io / 自己的 VPS）`npm install && ADMIN_TOKEN=… npm start`，把 `data/` 挂到持久化磁盘。
-- **纯静态**：`npm run build`，把 `dist/` 放到 GitHub Pages（`base: './'`，任意子路径都能跑）。此时曲库是本地模式。
+- **纯静态（当前线上版）**：`.github/workflows/deploy.yml` 在每次推送到 `main` 时自动 `npm run build`，把 `dist/` 发布到 `gh-pages` 分支 → https://dennis-sosa.github.io/mob-life/ 。（`base: './'`，任意子路径都能跑。）此时曲库是本地模式：每个访客在自己浏览器里改歌单、传音频，互不影响。
+  - 第一次需要在仓库 **Settings → Pages** 里把来源设为 `Deploy from a branch` → `gh-pages` / `(root)`（如果 GitHub 没有自动开启）。
 - 写实人物资源默认**不进**构建产物（授权不允许再分发），浏览器会从原始出处加载。只在自己机器上离线用：`INCLUDE_MODELS=1 npm run build`。
 
 ## 后续可以做的方向

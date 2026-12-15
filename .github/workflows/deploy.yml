@@ -1,0 +1,35 @@
+# 每次推送到 main：构建网页版并发布到 gh-pages 分支（GitHub Pages）。
+# 线上地址：https://dennis-sosa.github.io/mob-life/
+# 写实人物模型有第三方授权，不会进构建产物，运行时从原始出处下载。
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: touch dist/.nojekyll
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          force_orphan: true
+          commit_message: 'deploy: ${{ github.sha }}'
