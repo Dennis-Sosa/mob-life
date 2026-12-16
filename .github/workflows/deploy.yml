@@ -1,6 +1,7 @@
 # 每次推送到 main：构建网页版并发布到 gh-pages 分支（GitHub Pages）。
 # 线上地址：https://dennis-sosa.github.io/mob-life/
-# 写实人物模型有第三方授权，不会进构建产物，运行时从原始出处下载。
+# 深度模型（Depth Anything V2 Small，Apache-2.0）构建时下载进 dist，浏览器同源加载；
+# 下载失败也不影响发布：浏览器会改从 Hugging Face 直接加载。
 name: deploy
 
 on:
@@ -25,6 +26,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run fetch-model
+        continue-on-error: true
       - run: npm run build
       - run: touch dist/.nojekyll
       - uses: peaceiris/actions-gh-pages@v4

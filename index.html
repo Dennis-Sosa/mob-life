@@ -2,94 +2,119 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mob Life · 黑曜皇庭</title>
-  <meta name="claude:search" content="Mob Life: an immersive 3D mafia casino you can explore in your browser. It opens with a 96-second one-take cinematic camera flight from a rainy neon street through roulette, slots, the bar, a hidden counting room and the boss's office, then hands you third-person control. Dark, gilded noir style with realistic motion-captured gang members from six fictional crews, and a 30-track rap and film-soundtrack playlist that cues by zone and is managed in a built-in admin panel. Also called a gangster casino walkthrough or 360° interactive environment." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>入画 · Into the Frame</title>
+  <meta name="description" content="一句话 + 一张图 → 可以 3D 环绕观看的电影感场景，配上与画面情绪匹配的音乐。" />
+  <meta name="claude:search" content="Into the Frame (入画): type one sentence and drop in one photo, and the page turns the photo into a 3D scene you can orbit around, with cinematic camera moves (orbit, push-in, dolly zoom, crane, drift, spiral), depth-of-field, glow and floating particles, plus background music matched to the mood of the sentence and image. Runs in the browser with an on-device depth model; supports 360° panoramas. Also called a 3D photo maker, photo-to-3D parallax viewer, or mood music matcher." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Noto+Serif+SC:wght@400;700;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./src/styles.css" />
 </head>
 <body>
   <div id="app"></div>
+  <div id="veil"></div>
 
-  <!-- 加载 -->
-  <div id="loading">
-    <div class="crest">♠</div>
-    <div class="load-title">MOB LIFE</div>
-    <div class="load-track"><div id="loadBar"></div></div>
-    <div id="loadMsg">推开那扇门……</div>
-  </div>
+  <!-- 创作页：一句话 + 一张图 -->
+  <section id="create" class="screen">
+    <div class="create-bg" id="createBg"></div>
+    <div class="create-inner">
+      <header class="brand">
+        <div class="brand-cn">入画</div>
+        <div class="brand-en">INTO THE FRAME</div>
+        <p class="brand-lead">一句话，一张图——走进去。<br />照片会长出景深，镜头会围着它缓缓移动，音乐会跟着情绪响起。</p>
+      </header>
 
-  <!-- 标题菜单 -->
-  <div id="menu">
-    <div class="menu-inner">
-      <div class="menu-kicker">MOB LIFE · 第一章 · 一座城市 · 一个家族 · 一夜</div>
-      <h1><span class="cn">黑曜皇庭</span><span class="en">OBSIDIAN ROYALE</span></h1>
-      <p class="menu-lead">雨夜的霓虹、轮盘的回响、吧台后那扇不存在的门。<br />一镜到底穿过整座赌场，然后——这层楼归你。</p>
-      <div class="menu-btns">
-        <button id="btnTour" class="btn gold">▶ 开场 · 一镜到底</button>
-        <button id="btnFree" class="btn">跳过开场 · 直接自由探索</button>
+      <form id="form" class="card" autocomplete="off">
+        <label id="drop" class="drop" tabindex="0">
+          <input id="file" type="file" accept="image/*" hidden />
+          <div class="drop-empty">
+            <div class="drop-icon">◐</div>
+            <div class="drop-title">拖入、粘贴或点击选择一张图片</div>
+            <div class="drop-sub">JPG / PNG / WebP · 2:1 的全景图会自动变成 360° 场景</div>
+          </div>
+          <div class="drop-preview" hidden>
+            <img id="preview" alt="" />
+            <span id="badge" class="badge" hidden></span>
+            <button type="button" id="clearImg" class="x" title="换一张">✕</button>
+          </div>
+        </label>
+
+        <div class="field">
+          <textarea id="idea" rows="2" maxlength="300" placeholder="写一句你的想法……比如：雨夜的街头，一个人撑着伞慢慢走回家"></textarea>
+        </div>
+        <div class="chips" id="examples"></div>
+
+        <div class="actions">
+          <button id="go" class="btn primary" type="submit" disabled>进入画面 <span class="arrow">→</span></button>
+          <button id="demo" class="btn ghost" type="button">没有图？试试示例</button>
+        </div>
+        <div class="foot">
+          <span id="engineInfo">深度模型在你的浏览器里运行，图片不会上传</span>
+          <span class="sep">·</span>
+          <button id="btnQuality" class="link" type="button">画质：高</button>
+          <span class="sep">·</span>
+          <a class="link" href="./admin.html" target="_blank" rel="noopener">我的曲库</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- 处理中 -->
+  <section id="work" class="screen" hidden>
+    <div class="work-bg" id="workBg"></div>
+    <div class="work-inner">
+      <div class="work-title" id="workTitle">正在入画……</div>
+      <ol class="steps" id="steps">
+        <li data-k="read"><i></i><span>读懂画面与这句话</span><em></em></li>
+        <li data-k="depth"><i></i><span>估计景深</span><em></em></li>
+        <li data-k="build"><i></i><span>搭建 3D 场景</span><em></em></li>
+        <li data-k="music"><i></i><span>挑选配乐</span><em></em></li>
+      </ol>
+      <div class="bar"><div id="workBar"></div></div>
+      <div class="work-note" id="workNote">第一次使用需要下载约 25–50 MB 的深度模型，之后会缓存在浏览器里</div>
+    </div>
+  </section>
+
+  <!-- 观看 -->
+  <section id="view" class="screen" hidden>
+    <div class="lb top"></div><div class="lb bot"></div>
+    <div id="titleCard">
+      <div id="tcTitle"></div>
+      <div id="tcCaption"></div>
+      <div id="tcIdea"></div>
+    </div>
+
+    <div id="hud">
+      <div class="hud-top">
+        <button id="back" class="pill" title="新建（Esc）">← 新建</button>
+        <div id="meta" class="meta"></div>
       </div>
-      <div class="menu-foot">
-        <button id="btnQuality" class="link">画质：高</button>
-        <button id="btnPlaylistMenu" class="link">曲库后台 · 30 首</button>
-        <span>建议佩戴耳机 · 桌面端体验最佳</span>
+
+      <div class="hud-bottom">
+        <div id="np" class="np">
+          <span class="eq"><i></i><i></i><i></i></span>
+          <div class="np-text"><div id="npTitle">—</div><div id="npSub"></div></div>
+          <button id="npNext" class="icon" title="换一首（N）">⏭</button>
+          <button id="npMute" class="icon" title="静音（M）">🔊</button>
+        </div>
+
+        <div class="dock">
+          <button id="auto" class="icon on" title="自动运镜（空格）">▶</button>
+          <div id="cams" class="seg"></div>
+          <span class="dock-sep"></span>
+          <select id="particles" title="空气粒子"></select>
+          <button id="depthView" class="icon" title="景深视图（D）">◑</button>
+          <button id="letterbox" class="icon" title="电影遮幅（L）">▭</button>
+          <button id="shot" class="icon" title="截图（S）">◉</button>
+          <button id="rec" class="icon" title="录制视频（R）">⏺</button>
+        </div>
       </div>
     </div>
-  </div>
+    <div id="hint" class="hint">拖动画面环绕 · 滚轮 / 双指推拉 · 静止几秒后自动运镜</div>
+  </section>
 
-  <!-- 电影遮幅 -->
-  <div id="lbTop" class="lb top"></div>
-  <div id="lbBot" class="lb bot"></div>
-
-  <!-- 区域标题 -->
-  <div id="zone"><div id="zoneName"></div><div class="zone-rule"></div><div id="zoneSub"></div></div>
-
-  <!-- 字幕 -->
-  <div id="subtitle"><div id="subWho"></div><div id="subText"></div></div>
-
-  <!-- 对话气泡 -->
-  <div id="bubbles"></div>
-
-  <!-- 交互提示 -->
-  <div id="prompt"></div>
   <div id="toasts"></div>
-
-  <!-- HUD -->
-  <div id="hud">
-    <div class="cash-box"><span class="cash-label">筹码</span><span id="cash">$0</span></div>
-    <div class="hud-btns">
-      <button id="btnMusic" class="icon" title="音乐开关 (B)">♫</button>
-      <button id="btnPlaylist" class="icon" title="曲库后台 (P)">≣</button>
-      <button id="btnHelp" class="icon" title="操作说明 (H)">?</button>
-    </div>
-  </div>
-  <!-- 正在播放 -->
-  <div id="np" aria-live="polite"><span class="eq"><i></i><i></i><i></i></span><span class="np-t" id="npTitle"></span><span class="np-s" id="npSub"></span><button id="npNext">N 下一首 · P 曲库</button></div>
-  <!-- 曲库后台浮层 -->
-  <div id="adminOverlay" hidden></div>
-  <button id="btnSkip" class="btn ghost">跳过开场 ▸▸</button>
-  <button id="touchE" class="touch-e">E</button>
-
-  <!-- 帮助 -->
-  <div id="help">
-    <div class="help-card">
-      <h2>操作</h2>
-      <ul>
-        <li><kbd>W A S D</kbd> 移动　<kbd>Shift</kbd> 跑</li>
-        <li><kbd>鼠标</kbd> 点击画面后 360° 环视　<kbd>滚轮</kbd> 拉近 / 拉远</li>
-        <li><kbd>E</kbd> 交互：轮盘、老虎机、吧台、老板、搭话</li>
-        <li><kbd>M</kbd> 撒钱　<kbd>C</kbd> 切换过肩视角　<kbd>B</kbd> 音乐开关</li>
-        <li><kbd>N</kbd> 下一首　<kbd>P</kbd> 曲库后台：排序 / 上传替换音频 / 绑定场景</li>
-        <li><kbd>T</kbd> 重播一镜到底开场　<kbd>空格</kbd> 跳过开场</li>
-        <li>触屏：左半屏摇杆移动，右半屏拖动转视角</li>
-      </ul>
-      <p class="hint">提示：吧台后面有一扇门。楼上那位先生在等你。</p>
-      <p class="hint dim">点击任意处关闭</p>
-    </div>
-  </div>
-
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

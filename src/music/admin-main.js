@@ -1,4 +1,4 @@
-// admin.html 独立后台入口
+// admin.html 独立入口：我的曲库
 import { createStore } from './store.js';
 import { AdminPanel } from './AdminPanel.js';
 

@@ -1,7 +1,7 @@
-# Mob Life 完整版：网页 + 曲库后台（Express）。Azure Container Apps / 任何能跑容器的地方都能用。
-#   docker build -t mob-life .
-#   docker run -p 8787:8787 -e ADMIN_TOKEN=换成你的口令 -v "$PWD/data:/app/data" mob-life
-# 写实人物模型（public/models）不会进镜像：授权不允许再分发，浏览器会从原始出处加载。
+# 入画 完整版：网页 + 后台（曲库管理 / incompetech 配乐代理 / 深度模型代理 / 可选的 Claude 导演）。
+#   docker build -t into-the-frame .
+#   docker run -p 8787:8787 -e ADMIN_TOKEN=换成你的口令 [-e ANTHROPIC_API_KEY=...] -v "$PWD/data:/app/data" into-the-frame
+# 深度模型不打进镜像：第一次有人用时由 /api/model/ 从 Hugging Face 拉取并缓存到 data/cache/models。
 
 FROM node:22-slim AS build
 WORKDIR /app
@@ -18,6 +18,7 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY server ./server
 COPY src/music/schema.js ./src/music/schema.js
+COPY src/direct/schema.js ./src/direct/schema.js
 COPY public/playlist.json ./public/playlist.json
 RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node

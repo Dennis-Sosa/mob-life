@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Mob Life · Azure 一键初始化（只需要跑一次，重复跑也安全）。
+# 入画（仓库 mob-life）· Azure 一键初始化（只需要跑一次，重复跑也安全）。
 #
 # 在 Azure Cloud Shell（Bash）里运行：
 #   curl -fsSL https://raw.githubusercontent.com/Dennis-Sosa/mob-life/main/infra/azure/setup.sh | bash

@@ -1,7 +1,8 @@
-// 曲库后台界面：排序（拖拽 / ↑↓）、改歌名歌手出处、绑定场景、上传 / 替换 / 外链 / 清除音频、试听、导入导出
-// 既能嵌在游戏里当浮层（按 P），也能单独打开 admin.html。所有用户数据都用 textContent / value 写入，不拼 HTML。
-import { CUES, cleanPlaylist, newId } from './schema.js';
-import { defaultPlaylist } from './store.js';
+// “我的曲库”后台：上传 / 替换 / 外链 / 清除音频，给每首歌打情绪标签 + 速度，排序、试听、导入导出。
+// 打了标签、有音频的歌会和 incompetech 曲库一起参与配乐匹配（自有曲目略优先）。
+// 既能在主页面里当浮层，也能单独打开 admin.html。所有用户数据都用 textContent / value 写入，不拼 HTML。
+import { cleanPlaylist, newId } from './schema.js';
+import { MOODS } from '../direct/schema.js';
 import './admin.css';
 
 function h(tag, props = {}, ...kids) {
@@ -17,8 +18,9 @@ function h(tag, props = {}, ...kids) {
 }
 
 export class AdminPanel {
-  constructor(container, store, { director = null, onClose = null, standalone = false } = {}) {
-    this.c = container; this.store = store; this.director = director; this.onClose = onClose; this.standalone = standalone;
+  // player：src/music/Player.js 的 MusicPlayer（可选），用于“立即播放”和高亮正在播的曲目；director 是旧名字，同义
+  constructor(container, store, { player = null, director = null, onClose = null, standalone = false } = {}) {
+    this.c = container; this.store = store; this.player = player || director; this.onClose = onClose; this.standalone = standalone;
     this.draft = null; this.saved = null; this.dirty = false; this.filter = '';
     this.preview = h('audio', { class: 'adm-audio', controls: true, preload: 'none' });
     store.onChange((pl) => {
@@ -62,11 +64,11 @@ export class AdminPanel {
   render() {
     const pl = this.draft; if (!pl) return;
     const st = this.store;
-    const withAudio = pl.tracks.filter(t => t.src).length, cued = pl.tracks.filter(t => t.cue).length;
+    const withAudio = pl.tracks.filter(t => t.src).length, tagged = pl.tracks.filter(t => t.src && t.moods?.length).length;
     const modeText = st.mode === 'server' ? `服务器模式 · 所有访客同步${st.auth === 'token' ? ' · 令牌保护' : ' · 仅本机可写'}` : '本地模式 · 只保存在这个浏览器（IndexedDB）';
     this.c.replaceChildren(h('div', { class: 'adm' + (this.standalone ? ' standalone' : '') },
       h('header', { class: 'adm-head' },
-        h('div', { class: 'adm-title' }, h('b', {}, '曲库后台'), h('span', {}, 'PLAYLIST CMS · ' + pl.name)),
+        h('div', { class: 'adm-title' }, h('b', {}, '入画 · 我的曲库'), h('span', {}, 'MY MUSIC · ' + pl.name)),
         h('span', { class: 'adm-mode', 'data-mode': st.mode }, modeText),
         st.mode === 'server' && st.auth === 'token' ? h('input', { class: 'adm-token', type: 'password', placeholder: 'ADMIN_TOKEN', value: st.token || '', onchange: async (e) => {
           st.setToken(e.target.value);
@@ -76,18 +78,13 @@ export class AdminPanel {
         h('button', { class: 'adm-btn adm-save' + (this.dirty ? ' hot' : ''), onclick: () => this.save() }, '保存'),
         h('button', { class: 'adm-btn', title: '放弃未保存的修改', onclick: async () => { this.saved = await st.load(); this.draft = structuredClone(this.saved); this.setDirty(false); this.render(); this.status('已载入最新版本。'); } }, '撤销'),
         h('button', { class: 'adm-btn', onclick: () => this.toggleJson() }, '导入 / 导出'),
-        h('button', { class: 'adm-btn', title: '恢复为默认的 30 首（保留已上传的音频）', onclick: () => {
-          const srcs = new Map(this.draft.tracks.map(t => [t.id, t.src]));
-          const d = defaultPlaylist(); d.tracks.forEach(t => { t.src = srcs.get(t.id) || ''; });
-          this.draft = d; this.setDirty(); this.render(); this.status('已恢复默认 30 首（未保存）。音频文件保留。');
-        } }, '恢复默认'),
         this.onClose ? h('button', { class: 'adm-btn adm-close', onclick: () => this.close() }, '关闭 ✕') : null,
       ),
       h('div', { class: 'adm-bar' },
         h('input', { class: 'adm-search', type: 'search', placeholder: '搜索歌名 / 歌手 / 出处', value: this.filter, oninput: (e) => { this.filter = e.target.value; this.renderList(); } }),
-        h('span', { class: 'adm-stats' }, `${pl.tracks.length} 首 · 已有音频 ${withAudio} · 绑定场景 ${cued}/${CUES.length}`),
+        h('span', { class: 'adm-stats' }, `${pl.tracks.length} 首 · 已有音频 ${withAudio} · 参与配乐匹配 ${tagged}`),
         h('button', { class: 'adm-btn', onclick: () => {
-          this.draft.tracks.push({ id: newId(), title: '新曲目', artist: '', source: '', note: '', cue: '', src: '', start: 0, volume: 1 });
+          this.draft.tracks.push({ id: newId(), title: '新曲目', artist: '', source: '', note: '', moods: [], bpm: 0, src: '', start: 0, volume: 1 });
           this.setDirty(); this.render(); this.c.querySelector('.adm-list li:last-child input')?.focus();
         } }, '+ 新增曲目'),
       ),
@@ -98,7 +95,9 @@ export class AdminPanel {
       ),
       h('ol', { class: 'adm-list' }),
       h('footer', { class: 'adm-foot' },
-        h('div', { class: 'adm-status', 'data-kind': 'info' }, '拖动左侧把手排序；“场景”决定这首歌在哪个区域 / 一镜到底的哪一段响起。'),
+        h('div', { class: 'adm-status', 'data-kind': 'info' }, pl.tracks.length
+          ? '给每首歌点选情绪标签（第一个点的最重要）：生成场景时，有音频、有标签的歌会优先参与配乐匹配。'
+          : '曲库是空的：配乐默认来自 incompetech 曲库（Kevin MacLeod，CC BY 4.0）。点“+ 新增曲目”加入你自己的歌。'),
         this.preview,
         h('div', { class: 'adm-api' }, st.mode === 'server'
           ? 'API · GET/PUT /api/playlist · POST/DELETE /api/tracks/:id/audio · SSE /api/events'
@@ -111,7 +110,7 @@ export class AdminPanel {
   renderList() {
     const list = this.c.querySelector('.adm-list'); if (!list) return;
     const q = this.filter.trim().toLowerCase();
-    const playing = this.director?.track?.id;
+    const playing = this.player?.now?.kind === 'library' ? this.player.now.id : null;
     list.replaceChildren(...this.draft.tracks.map((t, i) => {
       if (q && !(`${t.title} ${t.artist} ${t.source}`.toLowerCase().includes(q))) return null;
       return this.row(t, i, playing === t.id);
@@ -121,7 +120,7 @@ export class AdminPanel {
   row(t, i, playing) {
     const set = (k) => (e) => { t[k] = e.target.type === 'number' ? Number(e.target.value) : e.target.value; this.setDirty(); };
     const kind = !t.src ? 'none' : t.src.startsWith('http') ? 'link' : 'ok';
-    const badge = { none: '占位节拍', link: '外链', ok: t.src.startsWith('idb:') ? '本地文件' : '已上传' }[kind];
+    const badge = { none: '无音频', link: '外链', ok: t.src.startsWith('idb:') ? '本地文件' : '已上传' }[kind];
     const li = h('li', { class: 'adm-row' + (playing ? ' playing' : ''), draggable: true, 'data-id': t.id },
       h('span', { class: 'grip', title: '拖动排序' }, '⋮⋮'),
       h('span', { class: 'no' }, String(i + 1).padStart(2, '0')),
@@ -130,15 +129,10 @@ export class AdminPanel {
         h('input', { class: 'artist', value: t.artist, placeholder: '歌手', 'aria-label': '歌手', oninput: set('artist') }),
         h('input', { class: 'source', value: t.source, placeholder: '出处（影视 / 专辑）', 'aria-label': '出处', oninput: set('source') }),
       ),
-      h('label', { class: 'cue' }, h('span', {}, '场景'),
-        h('select', { onchange: (e) => {
-          // 每个场景只绑定一首：抢过来
-          if (e.target.value) for (const o of this.draft.tracks) if (o !== t && o.cue === e.target.value) o.cue = '';
-          t.cue = e.target.value; this.setDirty(); this.render();
-        } }, h('option', { value: '' }, '— 轮播 —'), ...CUES.map(([v, l]) => h('option', { value: v, selected: t.cue === v }, l))),
-      ),
+      h('label', { class: 'cue', title: '速度（BPM），不知道就留 0' }, h('span', {}, '速度 BPM'),
+        h('input', { type: 'number', min: 0, max: 260, step: 1, value: t.bpm || 0, oninput: set('bpm') })),
       h('div', { class: 'audio' },
-        h('span', { class: 'badge ' + kind, title: t.src || '还没有音频，游戏里会播放占位节拍' }, badge),
+        h('span', { class: 'badge ' + kind, title: t.src || '还没有音频，不参与配乐匹配' }, badge),
         h('label', { class: 'adm-btn small' }, t.src ? '替换' : '上传',
           h('input', { type: 'file', accept: 'audio/*,.mp3,.m4a,.ogg,.wav,.flac', hidden: true, onchange: (e) => this.upload(t, e.target.files[0], e.target) })),
         h('button', { class: 'adm-btn small', title: '填一个音频链接（https://…）', onclick: () => this.editLink(t, li) }, '链接'),
@@ -147,7 +141,7 @@ export class AdminPanel {
       ),
       h('div', { class: 'ops' },
         h('button', { class: 'adm-btn small', title: '在后台试听', disabled: !t.src, onclick: () => this.listen(t) }, '试听'),
-        this.director ? h('button', { class: 'adm-btn small', title: '立即在游戏里播放', onclick: () => { this.director.play(t.id, { force: true, fade: 1 }); setTimeout(() => this.renderList(), 50); } }, '播放') : null,
+        this.player ? h('button', { class: 'adm-btn small', title: '立即作为当前场景的配乐播放', disabled: !t.src, onclick: () => { this.player.playLibrary(t.id); setTimeout(() => this.renderList(), 50); } }, '播放') : null,
         h('button', { class: 'adm-btn small icon', title: '上移', 'aria-label': '上移', onclick: () => this.move(i, -1) }, '↑'),
         h('button', { class: 'adm-btn small icon', title: '下移', 'aria-label': '下移', onclick: () => this.move(i, 1) }, '↓'),
         h('button', { class: 'adm-btn small danger', title: '删除曲目', onclick: () => {
@@ -155,6 +149,7 @@ export class AdminPanel {
           else { li.dataset.confirm = '1'; this.status(`再点一次“删除”确认删除《${t.title}》。`, 'warn'); }
         } }, '删除'),
       ),
+      this.moodChips(t),
     );
     // 拖拽排序
     li.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', t.id); li.classList.add('dragging'); });
@@ -170,6 +165,26 @@ export class AdminPanel {
       this.setDirty(); this.renderList();
     });
     return li;
+  }
+
+  // 情绪标签：点选切换，按点选顺序排重要性（第一个最重要），最多 5 个
+  moodChips(t) {
+    const cur = t.moods || (t.moods = []);
+    return h('div', { class: 'moods', role: 'group', 'aria-label': '情绪标签' },
+      ...MOODS.map(([id, label]) => {
+        const i = cur.indexOf(id);
+        return h('button', {
+          class: 'mood' + (i >= 0 ? ' on' : ''), type: 'button', 'aria-pressed': String(i >= 0),
+          title: i >= 0 ? `第 ${i + 1} 重要 · 点击取消` : id,
+          onclick: () => {
+            const k = cur.indexOf(id);
+            if (k >= 0) cur.splice(k, 1);
+            else if (cur.length >= 5) { this.status('每首最多 5 个情绪标签。', 'warn'); return; }
+            else cur.push(id);
+            this.setDirty(); this.renderList();
+          },
+        }, i >= 0 ? `${i + 1}·${label}` : label);
+      }));
   }
 
   move(i, d) {
@@ -190,7 +205,7 @@ export class AdminPanel {
       t.src = srv?.src || t.src;
       this.saved = pl;
       this.renderList();
-      this.status(`《${t.title}》音频已${this.store.mode === 'server' ? '上传到服务器' : '保存到本浏览器'}，游戏里立即生效。`, 'ok');
+      this.status(`《${t.title}》音频已${this.store.mode === 'server' ? '上传到服务器' : '保存到本浏览器'}，下次生成场景时参与匹配。`, 'ok');
     } catch (e) { this.status('上传失败：' + e.message, 'err'); }
     input.value = '';
   }
@@ -199,7 +214,7 @@ export class AdminPanel {
     try {
       if (t.src.startsWith('http')) { t.src = ''; this.setDirty(); }
       else { const pl = await this.store.removeAudio(t.id); this.saved = pl; t.src = ''; }
-      this.renderList(); this.status(`已清除《${t.title}》的音频，游戏里改为占位节拍。`);
+      this.renderList(); this.status(`已清除《${t.title}》的音频，它不再参与配乐匹配。`);
     } catch (e) { this.status('清除失败：' + e.message, 'err'); }
   }
 
@@ -237,7 +252,6 @@ export class AdminPanel {
   importJson() {
     try {
       const pl = cleanPlaylist(JSON.parse(this.c.querySelector('.adm-json-text').value));
-      if (!pl.tracks.length) throw new Error('没有曲目');
       this.draft = pl; this.setDirty(); this.render(); this.status(`已导入 ${pl.tracks.length} 首（未保存）。`, 'ok');
     } catch (e) { this.status('JSON 无法导入：' + e.message, 'err'); }
   }

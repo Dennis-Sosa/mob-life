@@ -1,16 +1,15 @@
-// 曲库数据结构 + 校验（前端后台、Node 服务端共用；不依赖 DOM）
+// “我的曲库”数据结构 + 校验（前端后台、Node 服务端共用；不依赖 DOM）
+// 用户自己上传 / 外链的歌，打上情绪标签后参与配乐匹配（与 incompetech 曲库一起打分，自有曲目略优先）。
 //
 // playlist = { version, name, note, updatedAt, tracks: Track[] }
-// Track    = { id, title, artist, source, note, cue, src, start, volume }
-//   cue  : 这首歌绑定的场景（见 CUES），'' 表示只在轮播里出现；每个场景最多绑定一首
-//   src  : '' = 还没有音频（播放占位节拍）
+// Track    = { id, title, artist, source, note, moods, bpm, src, start, volume }
+//   moods: 情绪标签（见 src/direct/schema.js → MOODS），按重要性排序，最多 5 个；没标签的歌匹配时得分很低
+//   bpm  : 速度（可选，0 = 不知道）
+//   src  : '' = 还没有音频（不参与匹配）
 //          '/uploads/xxx.mp3' = 服务器上传 · 'idb:<id>' = 浏览器本地上传 · 'https://…' = 外链
 //   start: 从第几秒开始播（跳过前奏）
-export const CUES = [
-  ['street', '雨夜街道'], ['entrance', '进门 → 大厅'], ['main', '主厅'], ['roulette', '中央轮盘'], ['slots', '头奖长廊'],
-  ['stage', '夜莺舞台'], ['bar', '夜曲酒吧'], ['lounge', '卡座区'], ['counting', '点钞房'], ['vip', 'VIP 贵宾层'], ['office', '教父办公室'],
-];
-const CUE_SET = new Set(CUES.map(c => c[0]));
+import { MOOD_IDS } from '../direct/schema.js';
+
 const LIMITS = { tracks: 200, title: 120, artist: 160, source: 160, note: 300, src: 500, name: 80 };
 
 const str = (v, n) => (typeof v === 'string' ? v : v == null ? '' : String(v)).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
@@ -35,27 +34,27 @@ export function cleanTrack(t = {}) {
     artist: str(t.artist, LIMITS.artist),
     source: str(t.source, LIMITS.source),
     note: str(t.note, LIMITS.note),
-    cue: CUE_SET.has(t.cue) ? t.cue : '',
+    moods: [...new Set((Array.isArray(t.moods) ? t.moods : []).map(m => String(m).toLowerCase()))].filter(m => MOOD_IDS.includes(m)).slice(0, 5),
+    bpm: Math.round(num(t.bpm, 0, 260, 0)),
     src: cleanSrc(t.src),
     start: num(t.start, 0, 600, 0),
     volume: num(t.volume, 0, 1.5, 1),
   };
 }
 
-// 返回一份干净的歌单：去重 id、每个场景只保留第一首绑定、裁剪长度
+// 返回一份干净的歌单：去重 id、裁剪长度
 export function cleanPlaylist(pl = {}) {
-  const seen = new Set(), cues = new Set();
+  const seen = new Set();
   const tracks = [];
   for (const raw of Array.isArray(pl.tracks) ? pl.tracks.slice(0, LIMITS.tracks) : []) {
     const t = cleanTrack(raw);
     if (seen.has(t.id)) t.id = newId();
     seen.add(t.id);
-    if (t.cue) { if (cues.has(t.cue)) t.cue = ''; else cues.add(t.cue); }
     tracks.push(t);
   }
   return {
     version: 1,
-    name: str(pl.name, LIMITS.name) || 'Playlist',
+    name: str(pl.name, LIMITS.name) || '我的曲库',
     note: str(pl.note, 400),
     updatedAt: typeof pl.updatedAt === 'string' ? pl.updatedAt.slice(0, 40) : new Date().toISOString(),
     tracks,

@@ -1,7 +1,7 @@
 node_modules
 dist
 dist-single
-# 第三方写实人物资源（npm run fetch-assets 下载，授权不允许再分发）
+# 深度模型（npm run fetch-model 下载，体积大，不进仓库）
 public/models/
 # 曲库后台数据（上传的音频 + 歌单）
 data/

@@ -1,138 +1,92 @@
 // ============================================================================
-//  MOB LIFE · 第一章 黑曜皇庭 —— 全局调参中心
-//  所有"手感 / 氛围 / 节奏"相关的数值都集中在这里，调优时只改这个文件即可。
+//  入画 · INTO THE FRAME —— 全局调参中心
+//  一句话 + 一张图 → 可环绕的 3D 场景 + 电影运镜 + 匹配的配乐。
+//  所有"画质 / 运镜手感 / 氛围 / 音量"相关的数值都集中在这里，调优时只改这个文件。
 // ============================================================================
 
 export const CONFIG = {
+  // ------------------------------------------------------------ 深度估计 ----
+  depth: {
+    // Depth Anything V2 Small（Apache-2.0）。按顺序尝试，第一个能加载的生效：
+    //   1) 同源（npm run fetch-model 下载到 public/models/，或部署时带上）—— 最快，也不依赖外网
+    //   2) Hugging Face 官方      3) hf-mirror.com（中国大陆可用的镜像）
+    // webgpu 可用时优先用 fp16（更快更准），否则用 int8 量化版（WASM，体积小）
+    sources: [
+      { url: 'models/depth-anything-v2-small/{file}', label: '本地模型' },
+      { url: 'api/model/{file}', label: '服务器缓存', api: true },
+      { url: 'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/{file}', label: 'Hugging Face', remote: true },
+      { url: 'https://hf-mirror.com/onnx-community/depth-anything-v2-small/resolve/main/onnx/{file}', label: 'HF 镜像', remote: true },
+    ],
+    fileWebGPU: 'model_fp16.onnx',
+    fileWasm: 'model_quantized.onnx',
+    inputSize: 518,          // 网络输入长边（14 的倍数）。越大越精细、越慢；WASM 下自动降到 434
+    timeoutMs: 120000,       // 单个来源下载超时
+  },
+
+  // ------------------------------------------------------------ 3D 重建 ----
+  scene: {
+    fovPhoto: 60,            // 假设原照片的水平视场角（度）。广角照片可以调大
+    near: 2.0,               // 最近的物体离相机多远（米）
+    farRatio: 9,             // 最远处 = near × farRatio（天空另外处理）
+    maxTexture: 4096,        // 照片贴图长边上限（手机自动减半）
+    grid: 520,               // 网格长边顶点数（≈ 深度图分辨率）
+    tear: 0.055,             // 相邻像素深度跳变超过这个比例就"撕开"，露出后面补出来的背景层
+    backDilate: 18,          // 背景层：远景深度向前景扩展多少像素（深度图分辨率下）
+    margin: 0.14,            // 照片四周外延的比例（边缘慢慢溶解进环境，而不是一个硬矩形）
+    dissolve: 0.6,           // 溶解边缘的柔和程度
+    panoAspect: [1.9, 2.1],  // 宽高比在这个范围内视为 360° 全景图（等距柱状投影）
+  },
+
   // ---------------------------------------------------------------- 画面 ----
   graphics: {
-    // 'high' 开启地面实时镜面反射 + 阴影；'low' 适合轻薄本 / 手机
-    quality: 'high',
-    pixelRatioMax: 1.75,
-    fov: 58,
-    toneMappingExposure: 1.05,
-    fog: { color: 0x0a0506, density: 0.018 },
-    bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
-    grade: {
-      vignette: 1.15,        // 暗角强度
-      grain: 0.06,           // 胶片颗粒
-      warmth: 0.08,          // 金色暖调
-      contrast: 1.08,
-      saturation: 1.05,
-      aberration: 0.0016,    // 色差（醉意时会自动增强）
-    },
-    floorReflection: 0.22,   // 大理石地面镜面反射强度 (0~1)
+    quality: 'high',         // 'high'：景深 + 高分辨率；'low'：手机 / 轻薄本
+    pixelRatioMax: 2,
+    toneMappingExposure: 1.0,
+    bloom: { strength: 0.55, radius: 0.6, threshold: 0.78 },   // 会被导演指令里的 bloom 缩放
+    dof: { enabled: true, aperture: 0.6, maxBlur: 0.006 },     // 景深：焦点自动对准主体
+    grade: { vignette: 1.0, grain: 0.035, aberration: 0.0009 },
   },
 
-  // ---------------------------------------------------------------- 配色 ----
-  palette: {
-    gold: 0xd4a64a,
-    goldBright: 0xffd27a,
-    blood: 0x8a0d12,
-    crimson: 0xc0141c,
-    wine: 0x3a0610,
-    felt: 0x0d4a2e,
-    obsidian: 0x0b0b0e,
-    neonPink: 0xff2a6d,
-    neonGold: 0xffb547,
-    neonCyan: 0x29e3ff,
+  // ---------------------------------------------------------------- 运镜 ----
+  camera: {
+    fov: 50,                 // 观看用的视场角
+    orbitDeg: 22,            // 自动环绕的最大水平角度（越大越"3D"，也越容易看到补出来的背景）
+    tiltDeg: 9,              // 最大俯仰角
+    reach: 0.42,             // 相机最多离开原始视点多远（× 主体距离）
+    barsPerShot: 4,          // 每个镜头持续几小节（跟着配乐的 BPM 走）
+    minShot: 7, maxShot: 16, // 镜头时长上下限（秒）
+    blend: 2.2,              // 镜头之间的过渡时间（秒）
+    shake: 0.35,             // 手持感（× 能量）
+    idleResume: 3.5,         // 用户拖动视角后，静止多少秒回到自动运镜
+    dragSensitivity: 0.0045,
   },
 
-  // ---------------------------------------------------------------- 灯光 ----
-  lights: {
-    ambient: 0.22,
-    hemiSky: 0x6a3a2a,
-    hemiGround: 0x080304,
-    chandelier: { color: 0xffc77a, intensity: 24, distance: 20 },
-    tableSpot: { color: 0xffe2b0, intensity: 55, angle: 0.5 },
-    bar: { color: 0xff3a5a, intensity: 18 },
-    countingRoomBulb: { color: 0xffb36b, intensity: 7 },
-    street: { color: 0xffa860, intensity: 26 },
-  },
-
-  // ---------------------------------------------------------------- 玩家 ----
-  player: {
-    walkSpeed: 3.0,
-    runSpeed: 6.2,
-    turnSpeed: 10,
-    radius: 0.38,
-    spawn: { x: 0, z: -20.4, yaw: 0 },      // 一镜到底结束时站在 VIP 栏杆前俯瞰赌场
-    camera: {
-      distance: 3.6,
-      minDistance: 1.6,
-      maxDistance: 8,
-      height: 1.65,
-      shoulder: 0.55,        // 过肩偏移（C 键切换左右）
-      mouseSensitivity: 0.0024,
-      stiffness: 9,          // 跟随弹簧硬度
-    },
-  },
-
-  // ------------------------------------------------------- 一镜到底 (Tour) ----
-  tour: {
-    duration: 100,           // 秒，整段长镜头时长（由最后一个关键帧决定）
-    letterbox: true,         // 电影遮幅
-    // 镜头关键帧：p = 相机位置，t = 注视点，s = 到达这一帧的时间(秒)
-    // 想改运镜，就改这里；中间会用 Catmull-Rom 平滑插值，所以永远是一条连续不断的镜头
-    keys: [
-      { s: 0,    p: [16, 9, 40],       t: [0, 5, 18] },        // 雨夜街道 · 高空远景
-      { s: 7,    p: [7, 3.2, 31],      t: [0, 4.5, 18] },      // 下降，霓虹招牌
-      { s: 13,   p: [1.2, 1.9, 23],    t: [0, 2.0, 16] },      // 走向大门
-      { s: 18,   p: [0, 1.9, 16.5],    t: [0, 1.8, 6] },       // 穿过大门
-      { s: 25,   p: [0, 5.2, 8],       t: [0, 1.0, -2] },      // 升起，俯瞰中央轮盘与水晶吊灯
-      { s: 31,   p: [-4.2, 2.3, 0.5],  t: [0, 1.1, -2] },      // 环绕轮盘
-      { s: 36,   p: [-3.6, 2.0, -5.6], t: [0, 1.1, -2] },
-      { s: 42,   p: [-11, 2.1, 3],     t: [-18.5, 1.4, 4] },   // 老虎机长廊
-      { s: 47,   p: [-13.5, 1.9, -7.5], t: [-18, 1.5, -13] },  // 驻唱舞台
-      { s: 52,   p: [-15, 2.0, -10.2], t: [-18, 1.6, -12.4] }, // 推近歌手
-      { s: 58,   p: [-3, 4.6, -8.5],   t: [16, 1.6, 0] },      // 横扫大厅，飞向吧台
-      { s: 63,   p: [13, 2.2, 2.5],    t: [21, 1.6, -3] },     // 吧台
-      { s: 68,   p: [19.6, 1.75, -10.6], t: [26, 1.6, -11] },  // 吧台后那扇门
-      { s: 72.5, p: [25.3, 1.9, -11],  t: [30, 1.1, -12] },    // 进入点钞房
-      { s: 77,   p: [26.8, 2.2, -10.2], t: [29.5, 1.0, -13.2] },
-      { s: 82,   p: [12, 3.6, -12.5],  t: [0, 2.2, -22] },     // 退出门洞，甩向 VIP 楼梯
-      { s: 88,   p: [0, 3.1, -19.5],   t: [0, 2.4, -27] },     // 上楼
-      { s: 93,   p: [0, 2.6, -23.6],   t: [0, 2.0, -28.4] },   // 教父办公室
-      { s: 100,  p: null, t: null },                           // 交接给第三人称（自动计算）
-    ],
-    // 旁白字幕（时间点 → 文本）
-    narration: [
-      { s: 1.0,  text: '这座城市一直在下雨。雨水冲不掉的东西，都流进了这扇门。' },
-      { s: 9.0,  text: '黑曜皇庭。白天是生意，夜里是王国。' },
-      { s: 19.0, text: '欢迎光临。在这里，每一枚筹码都押着某个人的命。' },
-      { s: 27.0, text: '轮盘从不撒谎——但庄家会。' },
-      { s: 42.5, text: '老虎机的灯永远不会熄。就像人的贪婪。' },
-      { s: 48.0, text: '她唱的每一首歌，都在替这座城市认罪。' },
-      { s: 63.5, text: '酒保什么都听见，什么都不记得。' },
-      { s: 68.5, text: '吧台后面那扇门，不在任何一张平面图上。' },
-      { s: 73.0, text: '这里数的不是钱，是忠诚。' },
-      { s: 82.5, text: '楼上那位先生，二十年没下过楼。' },
-      { s: 93.5, text: '“你迟到了。在这个家族里，时间也是要还的。”', speaker: '老板 · Don Varga' },
-      { s: 98.5, text: '今晚，这层楼归你巡视。' },
-    ],
-  },
-
-  // ---------------------------------------------------------------- 音频 ----
+  // ---------------------------------------------------------------- 声音 ----
   audio: {
-    masterVolume: 0.85,
-    musicVolume: 0.75,
-    sfxVolume: 0.9,
-    ambienceVolume: 0.35,
-    // 一镜到底的音乐提示（秒 → 场景）。场景绑定哪首歌在“曲库后台”里改（按 P 或 admin.html）
-    // 13 秒左右镜头穿过大门：In My Dark Fitted 从进门一直铺到大厅
-    tourCues: [
-      { at: 0, cue: 'street' },
-      { at: 11.5, cue: 'entrance' },
-      { at: 86, cue: 'office' },
-    ],
+    masterVolume: 0.9,
+    musicVolume: 0.8,
+    ambienceVolume: 0.32,
   },
 
-  // ---------------------------------------------------------------- 玩法 ----
-  game: {
-    startingCash: 25000,
-    rouletteBet: 2500,
-    slotBet: 500,
-    makeItRainCost: 5000,
-    countingRoomSkim: 8000,
+  // ------------------------------------------------------------ 导演 AI ----
+  director: {
+    // 服务端配置了 ANTHROPIC_API_KEY 时，由 Claude 看图读句子来决定情绪 / 运镜 / 选曲；
+    // 否则（或请求失败）用本地的关键词 + 画面色彩分析。
+    remote: true,
+    timeoutMs: 25000,
+    shortlist: 24,           // 给 Claude 挑选的候选曲目数
   },
 };
+
+// URL 里加 ?q=low / #low 强制低画质；手机默认低画质
+{
+  const q = new URLSearchParams(location.search).get('q') || location.hash.replace('#', '');
+  const mobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 820);
+  if (q === 'low' || (mobile && q !== 'high')) {
+    CONFIG.graphics.quality = 'low';
+    CONFIG.graphics.pixelRatioMax = 1.5;
+    CONFIG.graphics.dof.enabled = false;
+    CONFIG.scene.maxTexture = 2048;
+    CONFIG.scene.grid = 400;
+  }
+}

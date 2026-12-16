@@ -1,12 +1,13 @@
-// 曲库存储：两种实现，同一套接口
+// “我的曲库”存储：两种实现，同一套接口
 //   ApiStore   —— 有 Node 后台（npm run server）时：歌单 / 音频存在服务器，所有访客看到同一份；SSE 实时推送更新
 //   LocalStore —— 纯静态部署（GitHub Pages / 单文件 / Claude Artifact）：歌单存 localStorage，音频存 IndexedDB，仅本浏览器可见
+// 默认曲库是空的（public/playlist.json）：配乐默认来自 incompetech 曲库（src/music/catalog.js），这里只放用户自己的歌。
 // 接口：mode · load() · save(pl) · uploadAudio(id, file, onProgress) · removeAudio(id) · resolve(track) · onChange(fn)
 import DEFAULT_PLAYLIST from '../../public/playlist.json';
 import { cleanPlaylist, AUDIO_EXT, MAX_AUDIO_MB } from './schema.js';
 
-const LS_PLAYLIST = 'or-playlist-v1';
-const LS_TOKEN = 'or-admin-token';
+const LS_PLAYLIST = 'itf-library-v1';   // 旧版赌场歌单用的是 or-playlist-v1，故意换 key 不再读取
+const LS_TOKEN = 'itf-admin-token';
 
 export function defaultPlaylist() { return cleanPlaylist(structuredClone(DEFAULT_PLAYLIST)); }
 
@@ -146,7 +147,7 @@ let _db = null;
 function openDb() {
   if (_db) return _db;
   _db = new Promise((res, rej) => {
-    const r = indexedDB.open('obsidian-royale-audio', 1);
+    const r = indexedDB.open('into-the-frame-audio', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('tracks');
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
