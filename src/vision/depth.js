@@ -41,19 +41,24 @@ async function download(url, onProgress, signal) {
   if (!r.ok) throw new Error(r.status + ' ' + r.statusText);
   const type = r.headers.get('content-type') || '';
   if (type.includes('text/html')) throw new Error('不是模型文件（返回了网页）');
+  // content-length 是"传输长度"：服务器压缩过（GitHub Pages 会 gzip .onnx）时比解压后的文件小，
+  // 所以只能用来估进度，不能拿来预分配缓冲区
   const total = Number(r.headers.get('content-length')) || 0;
+  const enc = (r.headers.get('content-encoding') || '').toLowerCase();
+  const est = enc && enc !== 'identity' ? total * 1.3 : total;
   let buf;
-  if (r.body && total) {
+  if (r.body) {
     const reader = r.body.getReader();
-    const out = new Uint8Array(total); let got = 0;
+    const parts = []; let got = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (got + value.length > out.length) throw new Error('size mismatch');
-      out.set(value, got); got += value.length;
-      onProgress?.(got / total, 'net');
+      parts.push(value); got += value.length;
+      if (est) onProgress?.(Math.min(0.99, got / est), 'net');
     }
-    buf = out.buffer.slice(0, got);
+    const out = new Uint8Array(got); let o = 0;
+    for (const p of parts) { out.set(p, o); o += p.length; }
+    buf = out.buffer;
   } else buf = await r.arrayBuffer();
   if (buf.byteLength < 1e6) throw new Error('模型文件过小');
   if (cache) cache.put(url, new Response(buf.slice(0), { headers: { 'content-type': 'application/octet-stream' } })).catch(() => {});
