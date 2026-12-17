@@ -1,10 +1,13 @@
-# 部署到 Azure（完整版：网页 + 曲库后台）
+# 部署到 Azure（完整版：网页 + 后台）
 
-GitHub Pages 上的是纯静态版，曲库只存在每个访客自己的浏览器里。Azure 上跑的是**完整版**：
+GitHub Pages 上的是纯静态版：深度估计、选歌、运镜全在浏览器里跑，incompetech 的曲子直接外链播放（不能做节拍分析），
+"我的曲库"只存在每个访客自己的浏览器里。Azure 上跑的是**完整版**，多了：
 
-- 在后台换歌、上传音频、排序，所有访客实时同步（SSE 推送）；
-- 后台有口令（`ADMIN_TOKEN`）保护；
-- 歌单和音频存在 Azure Files 里，重新部署、重启都不会丢。
+- incompetech 曲目同源代理 + 缓存（`/api/music/`）→ 画面可以跟着音乐律动；
+- 深度模型代理 + 缓存（`/api/model/`）→ 访客所在网络连不上 Hugging Face 也能加载；
+- 可选的 **Claude 导演**（`/api/direct`，配了 `ANTHROPIC_API_KEY` 才开启）→ 看图读句子，给出情绪、运镜、粒子和选曲；
+- 曲库后台：上传音频、给歌打情绪标签，所有访客实时同步（SSE 推送），有口令（`ADMIN_TOKEN`）保护；
+- 歌单、音频、缓存都在 Azure Files 里，重新部署、重启都不会丢。
 
 ```
 git push main ──▶ GitHub Actions (OIDC 登录，无密钥)
@@ -48,6 +51,17 @@ az containerapp update -n mob-life -g mob-life-rg --min-replicas 1
 
 结束后改回 `--min-replicas 0`。`--max-replicas` 必须保持 1：歌单存在文件里、实时推送在内存里，只能有一个实例。
 
+## 可选：开启 Claude 导演
+
+```bash
+az containerapp secret set -n mob-life -g mob-life-rg --secrets anthropic-key=<你的 API key>
+az containerapp update -n mob-life -g mob-life-rg --set-env-vars ANTHROPIC_API_KEY=secretref:anthropic-key
+```
+
+每次生成调用一次 Claude（一张 768px 的图 + 一句话 + 24 首候选曲目，结构化 JSON 输出）。
+防刷：默认每个 IP 每小时 30 次、全站每天 500 次，可用环境变量 `DIRECTOR_PER_HOUR` / `DIRECTOR_PER_DAY` 调整；
+`DIRECTOR=off` 临时关闭。没配 key 或额度用完时前端自动退回本地分析，不影响使用。
+
 ## 常用命令
 
 ```bash
@@ -70,4 +84,5 @@ docker run -p 8787:8787 -e ADMIN_TOKEN=换成你的口令 -v "$PWD/data:/app/dat
 ## 注意
 
 - **版权**：上传到公开网站的歌曲属于公开传播。建议只在演示时上传，或者用「外链」填正版平台的地址。
-- 写实人物模型不会进镜像（授权不允许再分发），浏览器会从原始出处加载。
+- 深度模型不进镜像，第一次使用时由后台从 Hugging Face 下载并缓存（两个文件，各几十 MB）。
+- incompetech 配乐缓存默认上限 1.5 GB（`MUSIC_CACHE_MB` 可调），超出时删最久没用的。

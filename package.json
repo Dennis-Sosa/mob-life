@@ -1,7 +1,7 @@
 {
-  "name": "mob-life",
-  "version": "0.2.0",
-  "description": "Mob Life · 沉浸式 360° 黑帮世界网页体验，第一章：黑曜皇庭赌场（Three.js · 写实动捕人物 · 可后台管理的 30 首曲库）",
+  "name": "into-the-frame",
+  "version": "0.3.0",
+  "description": "入画 · Into the Frame —— 一句话 + 一张图，生成可环绕的 3D 场景：浏览器内单目深度估计 → 双层深度网格 → 电影化运镜 + 按情绪匹配的配乐（Three.js · onnxruntime-web · Depth Anything V2）",
   "type": "module",
   "private": true,
   "scripts": {
@@ -9,20 +9,19 @@
     "build": "vite build",
     "build:single": "vite build --mode single",
     "preview": "vite preview --host",
-    "fetch-assets": "node scripts/fetch-assets.mjs",
+    "fetch-model": "node scripts/fetch-model.mjs",
+    "build-catalog": "node scripts/build-catalog.mjs",
     "server": "node server/index.mjs",
     "start": "vite build && node server/index.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "express": "^5.3.0",
-    "multer": "^2.5.0",
-    "three": "^0.187.0"
+    "multer": "^2.5.0"
   },
   "devDependencies": {
-    "@gltf-transform/core": "^4.5.1",
-    "@gltf-transform/extensions": "^4.5.1",
-    "@gltf-transform/functions": "^4.5.1",
-    "sharp": "^0.35.6",
+    "onnxruntime-web": "^1.31.1",
+    "three": "^0.187.0",
     "vite": "^8.4.3",
     "vite-plugin-singlefile": "^2.3.4"
   },

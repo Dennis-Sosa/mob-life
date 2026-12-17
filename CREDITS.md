@@ -1,33 +1,39 @@
 # 素材来源与授权 · Credits & Licences
 
-本仓库的**代码**为原创。第三方素材**不随仓库分发**：写实人物和动作捕捉由 `npm run fetch-assets` 下载到本地（`public/models/`，已加入 `.gitignore`），
-或在浏览器运行时从原始出处（固定到具体 commit 的 GitHub raw 地址）直接加载。歌曲只提供曲目清单，不附带任何音频。
+本仓库的**代码**为原创。第三方模型和音频**不随仓库分发**：深度模型由 `npm run fetch-model` 下载到本地（`public/models/`，已 gitignore），
+或在浏览器运行时从 Hugging Face 加载；配乐只提交曲目元数据（`public/music-catalog.json`），音频在播放时从 incompetech 加载（有后台时经同源代理缓存）。
 
-## 写实人物
+## 深度模型
 
-| 素材 | 出处 | 授权 / 说明 |
+| 素材 | 出处 | 授权 |
 |---|---|---|
-| 男性底模 `rpm-male.glb` | three.js 示例 `examples/models/gltf/readyplayer.me.glb` | © Ready Player Me，随 three.js 仓库公开发布用于示例。仅作非商业演示使用。 |
-| 女性底模 `rpm-female.glb` | met4citizen/TalkingHead `avatars/brunette.glb` | Ready Player Me 头像，TalkingHead 项目标注为 **CC BY-NC 4.0**（署名 · 非商业）。 |
-| 动作捕捉（站立、走、跑、说话、跳舞） | readyplayerme/animation-library | **Ready Player Me Animation Library License**：可免费用于个人与商业项目，**但只能用于 Ready Player Me 头像**，且**不得再分发**（含修改版）。所以本项目只在使用者本机 / 浏览器里下载，不提交、不打包。 |
+| Depth Anything V2 **Small** | Yang et al., *Depth Anything V2* (2024)，[DepthAnything/Depth-Anything-V2](https://github.com/DepthAnything/Depth-Anything-V2) | **Apache-2.0**（注意：Base / Large / Giant 是 CC BY-NC 4.0，本项目只用 Small） |
+| ONNX 导出（`model_fp16.onnx` / `model_quantized.onnx`） | [onnx-community/depth-anything-v2-small](https://huggingface.co/onnx-community/depth-anything-v2-small) | 同上 |
 
-人物的帮派造型（配色、礼帽 / 报童帽 / 毛线帽 / 滑雪头套 / 方巾 / 墨镜 / 金链 / 雪茄 / 兜帽）、坐姿 / 发牌 / 抱臂 / 抽烟 / 点钞等姿势层，均为本项目代码程序化生成。
+## 配乐
 
-> 想换成你自己的头像：在 [Ready Player Me](https://readyplayer.me) 生成 `.glb`，在 `src/characters/assets.js` 里替换 `BASES` 的地址即可（同一套骨骼，动作直接通用）。
+| 素材 | 出处 | 授权 |
+|---|---|---|
+| 1,194 首曲目（元数据 + 播放时加载的 MP3） | Kevin MacLeod · [incompetech.com](https://incompetech.com/music/royalty-free/music.html)（元数据来自官方 `pieces.json` / `genre.json`） | **[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)**：需署名 |
 
-## 帮派
+署名格式（播放时界面左下角自动显示，录屏导出的视频若公开发布请在简介里同样注明）：
 
-瓦尔加家族、南区黑钻帮、太阳卡特尔、北极熊兄弟会、夜樱会、煤烟巷剃刀帮均为**虚构组织**，与任何真实团体无关。
+> "曲名" Kevin MacLeod (incompetech.com)
+> Licensed under Creative Commons: By Attribution 4.0 License
+> http://creativecommons.org/licenses/by/4.0/
 
-## 音乐
+- 程序生成的配乐（`src/music/Generative.js`）和环境声（`src/music/Ambience.js`）为本项目原创，实时合成，没有采样。
+- "我的曲库"里上传的音频由使用者自行负责版权。请只上传你合法拥有或有权使用的音频。
 
-`public/playlist.json` 里的 30 首歌只是**曲目元数据**（歌名、歌手、出处、绑定场景）。歌曲版权归各自权利人所有。
-请在曲库后台上传你**合法拥有**的音频文件，或填写你有权使用的音频链接。没有音频的曲目在游戏里播放由代码实时合成的占位节拍（`src/music/DrillBeat.js`，原创）。
+## 图片
+
+- 创建页的两张示例图（黄昏湖边、雨夜霓虹街）由 `src/ui/demo.js` 用代码实时绘制，原创。
+- 用户上传的图片只在浏览器本地处理（深度估计、颜色分析都在本机完成）。**只有**服务端开启了 Claude 导演时，才会把一张缩小到 768px 的 JPEG 和那句话发给 Anthropic API 做分析，服务端不保存。
 
 ## 字体
 
-Cinzel、Noto Serif SC —— Google Fonts（SIL Open Font License）。
+Cormorant Garamond、Noto Serif SC —— Google Fonts（SIL Open Font License 1.1）。
 
 ## 代码依赖
 
-three.js（MIT）· Vite（MIT）· vite-plugin-singlefile（MIT）· Express（MIT）· multer（MIT）· glTF-Transform（MIT，仅开发时用于检查模型）
+three.js（MIT）· onnxruntime-web（MIT）· @anthropic-ai/sdk（MIT）· Express（MIT）· multer（MIT）· Vite（MIT）· vite-plugin-singlefile（MIT）
