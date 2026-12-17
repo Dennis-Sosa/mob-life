@@ -32,10 +32,11 @@ Three.js + onnxruntime-web（Depth Anything V2 Small）+ WebAudio，Vite 构建�
 - **深度模型**不进仓库（`public/models/` 已 gitignore）。加载顺序：同源 `models/` → `/api/model/` 代理 → Hugging Face → hf-mirror，结果存 Cache Storage。
 - **Claude 导演**（`server/director.mjs`）：Anthropic SDK，结构化输出（`output_config.format` = JSON Schema），开启了服务端拒答回退（`fallbacks: 'default'`）。
   只在服务端调用，key 只来自环境变量。有每 IP / 每天限流。前端拿不到结果时必须能退回本地导演。
-- **部署**：推送 `main` 自动发布两份——`deploy.yml` → GitHub Pages（纯静态）；`deploy-azure.yml` → Azure Container Apps（完整版，见 `infra/azure/README.md`）。
+- **部署**：推送 `main` 自动发布——`deploy.yml` → GitHub Pages（纯静态）；`deploy-gcp.yml` → Google Cloud Run（完整版，见 `infra/gcp/README.md`）；`deploy-azure.yml` → Azure Container Apps（旧的完整版，订阅已暂停，Variables 没配时自动跳过）。
   服务端运行时要用到的文件新增了，要加进 `Dockerfile` 的 COPY（目前：`dist/`、`server/`、`src/music/schema.js`、`src/direct/schema.js`、`public/playlist.json`）。
   浏览器专用依赖（three、onnxruntime-web）放 devDependencies，镜像里 `npm ci --omit=dev` 不装。
-  Container Apps 必须保持 `maxReplicas: 1`（歌单是文件存储、SSE 在内存里）。
+  Cloud Run 必须保持 `--max-instances 1`、Container Apps 必须保持 `maxReplicas: 1`（歌单是文件存储、SSE 在内存里）。
+  观看页不要和后台保持长连接（`createStore({ live: false })`），否则实例缩不到 0、一直计费；只有曲库后台页开 SSE。
 
 ## 性能
 - 场景约 40 万三角形（`scene.grid` 控制网格密度），只有几个网格 + 粒子，draw call 很少；主要开销在后期（景深 + Bloom）。

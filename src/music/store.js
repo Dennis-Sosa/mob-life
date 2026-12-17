@@ -25,13 +25,16 @@ async function fetchTimeout(url, ms, opts = {}) {
 
 const IS_FILE = location.protocol === 'file:';   // 双击打开的单文件版：没有后台、也读不了相邻文件
 
-export async function createStore() {
+// live：是否和后台保持 SSE 长连接、实时收到歌单变更。
+// 只有曲库后台页需要；观看页不连 —— 长连接会让 Cloud Run / Container Apps 一直有"进行中的请求"，
+// 实例缩不到 0、一直计费。观看页每次生成前会重新读一次歌单（见 Player.playFor）。
+export async function createStore({ live = true } = {}) {
   if (IS_FILE) return new LocalStore();
   try {
     const r = await fetchTimeout('api/health', 1500, { cache: 'no-store' });
     if (r.ok && (r.headers.get('content-type') || '').includes('json')) {
       const h = await r.json();
-      if (h.ok) return new ApiStore(h);
+      if (h.ok) return new ApiStore(h, { live });
     }
   } catch (_) { /* 没有后台 → 本地模式 */ }
   return new LocalStore();
@@ -45,16 +48,19 @@ class Emitter {
 
 // ------------------------------------------------------------ 服务器模式 --
 class ApiStore extends Emitter {
-  constructor(health) {
+  constructor(health, { live = true } = {}) {
     super();
     this.mode = 'server';
     this.auth = health.auth;           // 'token' | 'localhost'
+    this.live = live;
     try { this.token = localStorage.getItem(LS_TOKEN) || ''; } catch (_) { this.token = ''; }
-    // SSE：后台一保存，所有打开的页面立即收到新歌单
-    try {
-      this.es = new EventSource('api/events');
-      this.es.addEventListener('playlist', (e) => { try { this._emit(cleanPlaylist(JSON.parse(e.data))); } catch (_) { /* 忽略 */ } });
-    } catch (_) { /* 不支持 SSE */ }
+    // SSE：后台一保存，所有开着 SSE 的页面立即收到新歌单
+    if (live) {
+      try {
+        this.es = new EventSource('api/events');
+        this.es.addEventListener('playlist', (e) => { try { this._emit(cleanPlaylist(JSON.parse(e.data))); } catch (_) { /* 忽略 */ } });
+      } catch (_) { /* 不支持 SSE */ }
+    }
   }
   setToken(t) { this.token = t.trim(); try { localStorage.setItem(LS_TOKEN, this.token); } catch (_) { /* 无存储 */ } }
   _h(json = true) { const h = {}; if (json) h['Content-Type'] = 'application/json'; if (this.token) h.Authorization = 'Bearer ' + this.token; return h; }

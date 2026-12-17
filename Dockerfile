@@ -1,4 +1,5 @@
 # 入画 完整版：网页 + 后台（曲库管理 / incompetech 配乐代理 / 深度模型代理 / 可选的 Claude 导演）。
+# Google Cloud Run（infra/gcp）和 Azure Container Apps（infra/azure）用的都是这个镜像。
 #   docker build -t into-the-frame .
 #   docker run -p 8787:8787 -e ADMIN_TOKEN=换成你的口令 [-e ANTHROPIC_API_KEY=...] -v "$PWD/data:/app/data" into-the-frame
 # 深度模型不打进镜像：第一次有人用时由 /api/model/ 从 Hugging Face 拉取并缓存到 data/cache/models。

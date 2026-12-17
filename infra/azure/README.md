@@ -1,5 +1,8 @@
 # 部署到 Azure（完整版：网页 + 后台）
 
+> 现状：这个项目的 Azure 免费试用已到期、服务已暂停，完整版正在迁到 Google Cloud Run，见 [../gcp/README.md](../gcp/README.md)。
+> Azure 订阅升级成即用即付后，这里的步骤仍然可用。
+
 GitHub Pages 上的是纯静态版：深度估计、选歌、运镜全在浏览器里跑，incompetech 的曲子直接外链播放（不能做节拍分析），
 "我的曲库"只存在每个访客自己的浏览器里。Azure 上跑的是**完整版**，多了：
 
