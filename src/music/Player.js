@@ -60,6 +60,11 @@ export class MusicPlayer {
   // ------------------------------------------------------------ 选歌 ----
   async playFor(direction, { seed = '' } = {}) {
     await this.init();
+    // 服务器曲库没开实时推送（观看页）：每次选歌前重新读一次，拿到后台最新加的歌
+    if (this.store?.mode === 'server' && !this.store.live) {
+      const pl = await this.store.load().catch(() => null);
+      if (pl) this.library = pl.tracks || [];
+    }
     this.direction = direction || {}; this.seed = seed;
     this.candidates = rankTracks(this.direction, this.catalog, { library: this.library, seed }).slice(0, 40);
     this.index = 0; this.failures = 0;

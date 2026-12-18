@@ -36,6 +36,7 @@ Three.js + onnxruntime-web（Depth Anything V2 Small）+ WebAudio，Vite 构建�
   服务端运行时要用到的文件新增了，要加进 `Dockerfile` 的 COPY（目前：`dist/`、`server/`、`src/music/schema.js`、`src/direct/schema.js`、`public/playlist.json`）。
   浏览器专用依赖（three、onnxruntime-web）放 devDependencies，镜像里 `npm ci --omit=dev` 不装。
   Container Apps 必须保持 `maxReplicas: 1`（歌单是文件存储、SSE 在内存里）。
+  观看页不要和后台保持长连接（`createStore({ live: false })`），否则副本缩不到 0、一直计费；只有曲库后台页开 SSE。
 
 ## 性能
 - 场景约 40 万三角形（`scene.grid` 控制网格密度），只有几个网格 + 粒子，draw call 很少；主要开销在后期（景深 + Bloom）。

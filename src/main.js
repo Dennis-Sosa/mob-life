@@ -55,7 +55,7 @@ function initAudio() {
 
 // ------------------------------------------------------------ 后台探测 --
 async function boot() {
-  try { S.store = await createStore(); } catch (e) { console.warn(e); }
+  try { S.store = await createStore({ live: false }); } catch (e) { console.warn(e); }   // 观看页不保持 SSE 长连接
   S.health = S.store?.health || null;
   if (!S.health) {
     try {
