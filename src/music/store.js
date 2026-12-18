@@ -3,11 +3,15 @@
 //   LocalStore —— 纯静态部署（GitHub Pages / 单文件 / Claude Artifact）：歌单存 localStorage，音频存 IndexedDB，仅本浏览器可见
 // 默认曲库是空的（public/playlist.json）：配乐默认来自 incompetech 曲库（src/music/catalog.js），这里只放用户自己的歌。
 // 接口：mode · load() · save(pl) · uploadAudio(id, file, onProgress) · removeAudio(id) · resolve(track) · onChange(fn)
+// 剧照库（短片用的图，见 src/film/schema.js）也存在这里：loadStills() · saveStills(s) · addStill({ image, depth, meta }, onProgress)
+//   · stillURL(src) · onStills(fn)
 import DEFAULT_PLAYLIST from '../../public/playlist.json';
-import { cleanPlaylist, AUDIO_EXT, MAX_AUDIO_MB } from './schema.js';
+import { cleanPlaylist, newId, AUDIO_EXT, MAX_AUDIO_MB } from './schema.js';
+import { cleanStills, cleanStill } from '../film/schema.js';
 
 const LS_PLAYLIST = 'itf-library-v1';   // 旧版赌场歌单用的是 or-playlist-v1，故意换 key 不再读取
 const LS_TOKEN = 'itf-admin-token';
+const LS_STILLS = 'itf-stills-v1';
 
 export function defaultPlaylist() { return cleanPlaylist(structuredClone(DEFAULT_PLAYLIST)); }
 
@@ -41,9 +45,11 @@ export async function createStore({ live = true } = {}) {
 }
 
 class Emitter {
-  constructor() { this._fns = new Set(); }
+  constructor() { this._fns = new Set(); this._sfns = new Set(); }
   onChange(fn) { this._fns.add(fn); return () => this._fns.delete(fn); }
   _emit(pl) { for (const f of this._fns) try { f(pl); } catch (e) { console.error(e); } }
+  onStills(fn) { this._sfns.add(fn); return () => this._sfns.delete(fn); }
+  _emitStills(s) { for (const f of this._sfns) try { f(s); } catch (e) { console.error(e); } }
 }
 
 // ------------------------------------------------------------ 服务器模式 --
@@ -59,6 +65,7 @@ class ApiStore extends Emitter {
       try {
         this.es = new EventSource('api/events');
         this.es.addEventListener('playlist', (e) => { try { this._emit(cleanPlaylist(JSON.parse(e.data))); } catch (_) { /* 忽略 */ } });
+        this.es.addEventListener('stills', (e) => { try { this._emitStills(cleanStills(JSON.parse(e.data))); } catch (_) { /* 忽略 */ } });
       } catch (_) { /* 不支持 SSE */ }
     }
   }
@@ -97,6 +104,34 @@ class ApiStore extends Emitter {
     const pl = cleanPlaylist(body.playlist); this._emit(pl); return pl;
   }
   async resolve(t) { return t.src && !t.src.startsWith('idb:') ? (t.src.startsWith('/') ? t.src.slice(1) : t.src) : null; }
+
+  // ---- 剧照库
+  async loadStills() { return cleanStills(await this._ok(await fetch('api/stills', { cache: 'no-store' }))); }
+  async saveStills(st) {
+    const out = cleanStills(await this._ok(await fetch('api/stills', { method: 'PUT', headers: this._h(), body: JSON.stringify(cleanStills(st)) })));
+    this._emitStills(out); return out;
+  }
+  // image / depth：Blob；meta：{ role, title, note, focus, w, h, depthMethod }
+  addStill({ image, depth = null, meta = {} }, onProgress = () => {}) {
+    return new Promise((resolve, reject) => {
+      const x = new XMLHttpRequest();
+      x.open('POST', 'api/stills');
+      if (this.token) x.setRequestHeader('Authorization', 'Bearer ' + this.token);
+      x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+      x.onload = () => {
+        let body = {}; try { body = JSON.parse(x.responseText); } catch (_) { /* 非 JSON */ }
+        if (x.status >= 200 && x.status < 300) { const st = cleanStills(body.stills); this._emitStills(st); resolve({ item: cleanStill(body.item), stills: st }); }
+        else reject(Object.assign(new Error(body.error || ('上传失败 ' + x.status)), { status: x.status }));
+      };
+      x.onerror = () => reject(new Error('网络错误'));
+      const fd = new FormData();
+      fd.append('meta', JSON.stringify(meta));
+      fd.append('image', image, 'still' + (image.type === 'image/png' ? '.png' : image.type === 'image/webp' ? '.webp' : '.jpg'));
+      if (depth) fd.append('depth', depth, 'depth.png');
+      x.send(fd);
+    });
+  }
+  async stillURL(src) { return src && !src.startsWith('idb:') ? (src.startsWith('/') ? src.slice(1) : src) : null; }
 }
 
 // ------------------------------------------------------------ 本地模式 ----
@@ -105,7 +140,10 @@ class LocalStore extends Emitter {
     super();
     this.mode = 'local';
     this._urls = new Map();
-    addEventListener('storage', (e) => { if (e.key === LS_PLAYLIST) this.load().then(pl => this._emit(pl)); });
+    addEventListener('storage', (e) => {
+      if (e.key === LS_PLAYLIST) this.load().then(pl => this._emit(pl));
+      if (e.key === LS_STILLS) this.loadStills().then(st => this._emitStills(st));
+    });
   }
   async load() {
     try { const s = localStorage.getItem(LS_PLAYLIST); if (s) return cleanPlaylist(JSON.parse(s)); } catch (_) { /* 无存储 */ }
@@ -146,6 +184,44 @@ class LocalStore extends Emitter {
     const u = URL.createObjectURL(blob); this._urls.set(id, u); return u;
   }
   _revoke(id) { const u = this._urls.get(id); if (u) { URL.revokeObjectURL(u); this._urls.delete(id); } }
+
+  // ---- 剧照库：元数据在 localStorage，图片和景深图在 IndexedDB（key = still:<id>:img / still:<id>:depth）
+  async loadStills() {
+    try { const s = localStorage.getItem(LS_STILLS); if (s) return cleanStills(JSON.parse(s)); } catch (_) { /* 无存储 */ }
+    return cleanStills({});
+  }
+  async saveStills(st) {
+    const before = await this.loadStills();
+    const out = cleanStills({ ...st, updatedAt: new Date().toISOString() });
+    // 本地模式也和服务器一样：地址不能被改，被删掉的剧照连同图片一起清理
+    const byId = new Map(before.items.map(t => [t.id, t]));
+    out.items = out.items.filter(t => byId.has(t.id)).map(t => ({ ...t, src: byId.get(t.id).src, depth: byId.get(t.id).depth, depthMethod: byId.get(t.id).depthMethod }));
+    for (const t of out.items) byId.delete(t.id);
+    try { localStorage.setItem(LS_STILLS, JSON.stringify(out)); } catch (e) { throw new Error('浏览器不允许保存（隐私模式？）'); }
+    for (const t of byId.values()) for (const src of [t.src, t.depth]) if (src.startsWith('idb:')) { await idb('delete', src.slice(4)).catch(() => {}); this._revoke(src.slice(4)); }
+    this._emitStills(out); return out;
+  }
+  async addStill({ image, depth = null, meta = {} }, onProgress = () => {}) {
+    const id = 's' + newId().slice(1);
+    await idb('put', `still:${id}:img`, image);
+    if (depth) await idb('put', `still:${id}:depth`, depth);
+    onProgress(1);
+    const item = cleanStill({ ...meta, id, src: `idb:still:${id}:img`, depth: depth ? `idb:still:${id}:depth` : '', depthMethod: depth ? meta.depthMethod : '' });
+    const cur = await this.loadStills();
+    const out = cleanStills({ ...cur, items: [...cur.items, item], updatedAt: new Date().toISOString() });
+    try { localStorage.setItem(LS_STILLS, JSON.stringify(out)); } catch (e) { throw new Error('浏览器不允许保存（隐私模式？）'); }
+    this._emitStills(out);
+    return { item, stills: out };
+  }
+  async stillURL(src) {
+    if (!src) return null;
+    if (!src.startsWith('idb:')) return src.startsWith('/') ? src.slice(1) : src;
+    const key = src.slice(4);
+    if (this._urls.has(key)) return this._urls.get(key);
+    const blob = await idb('get', key).catch(() => null);
+    if (!blob) return null;
+    const u = URL.createObjectURL(blob); this._urls.set(key, u); return u;
+  }
 }
 
 // 极简 IndexedDB 封装

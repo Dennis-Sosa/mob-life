@@ -68,7 +68,7 @@ export class AdminPanel {
     const modeText = st.mode === 'server' ? `服务器模式 · 所有访客同步${st.auth === 'token' ? ' · 令牌保护' : ' · 仅本机可写'}` : '本地模式 · 只保存在这个浏览器（IndexedDB）';
     this.c.replaceChildren(h('div', { class: 'adm' + (this.standalone ? ' standalone' : '') },
       h('header', { class: 'adm-head' },
-        h('div', { class: 'adm-title' }, h('b', {}, '入画 · 我的曲库'), h('span', {}, 'MY MUSIC · ' + pl.name)),
+        h('div', { class: 'adm-title' }, h('b', {}, '入局 · 我的曲库'), h('span', {}, 'MY MUSIC · ' + pl.name)),
         h('span', { class: 'adm-mode', 'data-mode': st.mode }, modeText),
         st.mode === 'server' && st.auth === 'token' ? h('input', { class: 'adm-token', type: 'password', placeholder: 'ADMIN_TOKEN', value: st.token || '', onchange: async (e) => {
           st.setToken(e.target.value);

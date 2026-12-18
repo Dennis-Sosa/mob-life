@@ -89,7 +89,7 @@ function scoreTrack(t, d, ctx) {
     else if (t.seconds < 100) s -= 0.1;
     else if (t.seconds > 480) s -= 0.05;
   }
-  // 7) 导演（Claude）点名的那首
+  // 7) 导演指令点名的那首（Direction.track）
   if (d.track && t.id === d.track) s += 2;
   return s;
 }
@@ -144,25 +144,4 @@ export function rankTracks(direction, catalog, { library = [], seed = '', librar
   }
   out.sort((a, b) => b.score - a.score);
   return out;
-}
-
-// 给 LLM 挑选的候选短名单：前 2/3 按综合分，后 1/3 保证流派多样性
-export function shortlist(direction, catalog, n = 24) {
-  const d = { ...(direction || {}), track: '' };
-  const ranked = rankTracks(d, catalog, { seed: 'shortlist' });
-  const pick = [];
-  const ids = new Set();
-  const add = (t) => { if (!ids.has(t.id)) { ids.add(t.id); pick.push(t); } };
-  const head = Math.ceil(n * 0.66);
-  for (const t of ranked) { if (pick.length >= head) break; add(t); }
-  const genresSeen = new Set(pick.map(t => t.genre));
-  for (const t of ranked.slice(0, 160)) {
-    if (pick.length >= n) break;
-    if (!genresSeen.has(t.genre)) { genresSeen.add(t.genre); add(t); }
-  }
-  for (const t of ranked) { if (pick.length >= n) break; add(t); }
-  return pick.map(t => ({
-    id: t.id, title: t.title, genre: t.genre, feel: t.feel, bpm: t.bpm || null, seconds: t.seconds,
-    instruments: t.instruments, desc: t.desc,
-  }));
 }

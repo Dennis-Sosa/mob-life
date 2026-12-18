@@ -150,6 +150,20 @@ export class World {
     this.D = this.subject.length();
   }
 
+  // 照片上的位置 (u, v)（0..1，比如后台标好的一张脸）→ 3D 点。取附近一小块前景深度里偏近的值，
+  // 点在脸的边缘时也会落在脸上而不是背后的墙上
+  pointAt(u, v) {
+    if (this.pano || !this.layers) return this.subject.clone();
+    const L = this.layers, r = Math.max(2, Math.round(L.w / 120));
+    const cx = Math.round(u * (L.w - 1)), cy = Math.round(v * (L.h - 1)), zs = [];
+    for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+      if (x >= 0 && y >= 0 && x < L.w && y < L.h) zs.push(L.z[y * L.w + x]);
+    }
+    zs.sort((a, b) => a - b);
+    const z = zs[Math.floor(zs.length * 0.3)] || L.subject.z;
+    return new THREE.Vector3((2 * u - 1) * L.tanX * z, (1 - 2 * v) * L.tanY * z, -z);
+  }
+
   setParticles(type, density) { this.atmosphere.set(type, density ?? this.direction.density, this.palette.accent); }
   setDepthView(v) { for (const m of this.materials) if (m.uniforms.uDepthView) m.uniforms.uDepthView.value = v; }
 

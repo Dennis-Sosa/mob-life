@@ -197,7 +197,7 @@ export class MusicPlayer {
     d.gen = new Generative(this.ctx, d.gain, this.direction || {}, (this.seed || 'gen') + '#' + this._genCount++);
     d.gen.start();
     Object.assign(d, { kind: 'gen', vol: 1, fade, token, ok: true, urls: [], ui: 0,
-      cand: { id: 'generative', title: '生成配乐', artist: '入画 · 程序实时合成', kind: 'generative', bpm: d.gen.bpm } });
+      cand: { id: 'generative', title: '生成配乐', artist: '程序实时合成', kind: 'generative', bpm: d.gen.bpm } });
     this._switchTo(d);
   }
 

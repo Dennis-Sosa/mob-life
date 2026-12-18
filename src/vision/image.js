@@ -90,22 +90,3 @@ function kmeans(pts, k) {
   const cnt = new Array(k).fill(0); assign.forEach(a => cnt[a]++);
   return cs.map((rgb, j) => ({ rgb, share: cnt[j] / pts.length })).sort((a, b) => b.share - a.share);
 }
-
-// 给服务端导演（Claude）看的缩略图：JPEG base64，长边 ≤ maxSide
-export function toJpegBase64(img, maxSide = 768, q = 0.82) {
-  const c = resized(img, maxSide);
-  return c.toDataURL('image/jpeg', q).split(',')[1];
-}
-
-// 稳定的内容哈希（同一张图 + 同一句话 → 同一首歌、同一套运镜）
-export function hashString(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return (h >>> 0).toString(36);
-}
-export function imageFingerprint(img) {
-  const { data } = pixels(resized(img, 16, [16, 16]));
-  let s = '';
-  for (let i = 0; i < data.length; i += 16) s += String.fromCharCode(48 + (data[i] >> 3), 48 + (data[i + 1] >> 3));
-  return hashString(s);
-}
