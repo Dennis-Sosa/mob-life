@@ -1,6 +1,6 @@
 // ============================================================================
-//  入画 · INTO THE FRAME —— 全局调参中心
-//  一句话 + 一张图 → 可环绕的 3D 场景 + 电影运镜 + 匹配的配乐。
+//  入局 · THE FAMILY —— 全局调参中心
+//  写下你的姓 → 剧照拼成的黑帮短片：每张剧照变成 3D 镜头，配乐踩小节切。
 //  所有"画质 / 运镜手感 / 氛围 / 音量"相关的数值都集中在这里，调优时只改这个文件。
 // ============================================================================
 
@@ -53,6 +53,7 @@ export const CONFIG = {
     orbitDeg: 22,            // 自动环绕的最大水平角度（越大越"3D"，也越容易看到补出来的背景）
     tiltDeg: 9,              // 最大俯仰角
     reach: 0.42,             // 相机最多离开原始视点多远（× 主体距离）
+    closeupReach: 0.42,      // 特写推近：从原始视点朝焦点（脸）走完多少比例的距离
     barsPerShot: 4,          // 每个镜头持续几小节（跟着配乐的 BPM 走）
     minShot: 7, maxShot: 16, // 镜头时长上下限（秒）
     blend: 2.2,              // 镜头之间的过渡时间（秒）
@@ -77,13 +78,32 @@ export const CONFIG = {
     libraryPrefer: 0.2,
   },
 
-  // ------------------------------------------------------------ 导演 AI ----
-  director: {
-    // 服务端配置了 ANTHROPIC_API_KEY 时，由 Claude 看图读句子来决定情绪 / 运镜 / 选曲；
-    // 否则（或请求失败）用本地的关键词 + 画面色彩分析。
-    remote: true,
-    timeoutMs: 25000,
-    shortlist: 24,           // 给 Claude 挑选的候选曲目数
+  // ------------------------------------------------------------ 教父短片 ----
+  film: {
+    // 剧照上传时（后台页面）：缩到长边不超过 stillMaxSide 再存成 JPEG，同时算好景深一起存
+    stillMaxSide: 2048,
+    stillQuality: 0.9,
+    // 一部短片的镜头顺序（用途见 src/film/schema.js → ROLES）。某种用途的剧照不够时，用别的剧照补位
+    plan: ['scene', 'crew', 'face', 'face', 'prop', 'crew'],
+    // 每种用途怎么拍：camera = 运镜（Cinematographer 里的镜头类型），bars = 持续几小节（按配乐速度换算）
+    shots: {
+      scene: { camera: 'push', bars: 4 },
+      crew: { camera: 'drift', bars: 4 },
+      face: { camera: 'closeup', bars: 3 },   // 从原始视角朝标好的焦点（脸）推近
+      prop: { camera: 'crane', bars: 3 },
+    },
+    finale: { camera: 'vertigo', bars: 6 },   // 最后一个镜头：拉开 + 片名卡
+    minShot: 4.5, maxShot: 13,                // 单个镜头最短 / 最长秒数
+    prebuild: 0.8,                            // 提前几秒搭好下一个镜头的 3D 场景（搭场景会卡一下，放在镜头末尾，切点就能准确落在小节线上）
+    waitMusic: 6,                             // 开场最多等配乐几秒（响起来以后镜头才踩在小节线上切）
+    titleAt: 0.35,                            // 片名卡在最后一个镜头的什么位置出现（0..1）
+    recordMax: 120,                           // 手动录制最长秒数（片尾"录成视频"会录完整部再自动停）
+    // 整部片子的调色 / 粒子 / 选曲情绪（会经过 cleanDirection，字段见 src/direct/schema.js）
+    direction: {
+      moods: ['dark', 'suspenseful', 'grooving'], valence: -0.35, energy: 0.5, pace: 0.4,
+      particles: 'dust', density: 0.32, fog: 0.35, bloom: 0.5, warmth: 0.4, saturation: 0.82,
+      genres: ['Jazz', 'Urban', 'Soundtrack'], keywords: ['noir', 'crime', 'jazz'],
+    },
   },
 };
 

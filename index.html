@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>入画 · Into the Frame</title>
-  <meta name="description" content="一句话 + 一张图 → 可以 3D 环绕观看的电影感场景，配上与画面情绪匹配的音乐。" />
-  <meta name="claude:search" content="Into the Frame (入画): type one sentence and drop in one photo, and the page turns the photo into a 3D scene you can orbit around, with cinematic camera moves (orbit, push-in, dolly zoom, crane, drift, spiral), depth-of-field, glow and floating particles, plus background music matched to the mood of the sentence and image. Runs in the browser with an on-device depth model; supports 360° panoramas. Also called a 3D photo maker, photo-to-3D parallax viewer, or mood music matcher." />
+  <title>入局 · 今晚你是教父</title>
+  <meta name="description" content="写下你的姓，看一部以你为主角的黑帮短片：剧照变成可以环绕的 3D 镜头，配乐踩着小节切镜。" />
+  <meta name="claude:search" content="入局 (The Family): a short crime-drama film that casts you as the head of a crime family. Type your surname and the page plays a one-minute sequence of shots built from crime-film stills uploaded to its admin library: each still becomes a 3D depth scene with a cinematic camera move (push-in, tracking, close-up on a henchman's face, crane, dolly zoom), cuts land on the bar lines of a dark jazz or hip-hop soundtrack, with second-person subtitles and a closing family title card. Also called a godfather simulator, mafia boss short film, or 3D photo movie maker." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" />
@@ -15,79 +15,71 @@
   <div id="app"></div>
   <div id="veil"></div>
 
-  <!-- 创作页：一句话 + 一张图 -->
+  <!-- 入口：写下你的姓 -->
   <section id="create" class="screen">
     <div class="create-bg" id="createBg"></div>
     <div class="create-inner">
       <header class="brand">
-        <div class="brand-cn">入画</div>
-        <div class="brand-en">INTO THE FRAME</div>
-        <p class="brand-lead">一句话，一张图——走进去。<br />照片会长出景深，镜头会围着它缓缓移动，音乐会跟着情绪响起。</p>
+        <div class="brand-cn">入局</div>
+        <div class="brand-en">THE FAMILY</div>
+        <p class="brand-lead">今晚，你是教父。<br />整条街的灯为你亮着，一屋子的手下等你开口。</p>
       </header>
 
       <form id="form" class="card" autocomplete="off">
-        <label id="drop" class="drop" tabindex="0">
-          <input id="file" type="file" accept="image/*" hidden />
-          <div class="drop-empty">
-            <div class="drop-icon">◐</div>
-            <div class="drop-title">拖入、粘贴或点击选择一张图片</div>
-            <div class="drop-sub">JPG / PNG / WebP · 2:1 的全景图会自动变成 360° 场景</div>
-          </div>
-          <div class="drop-preview" hidden>
-            <img id="preview" alt="" />
-            <span id="badge" class="badge" hidden></span>
-            <button type="button" id="clearImg" class="x" title="换一张">✕</button>
-          </div>
+        <label class="who" for="name">
+          <span class="who-label">你的姓</span>
+          <input id="name" type="text" maxlength="12" placeholder="比如：王" spellcheck="false" />
+          <span class="who-tail" id="nameTail">氏家族</span>
         </label>
 
-        <div class="field">
-          <textarea id="idea" rows="2" maxlength="300" placeholder="写一句你的想法……比如：雨夜的街头，一个人撑着伞慢慢走回家"></textarea>
+        <div class="stills" id="stills">
+          <div class="stills-line" id="stillsLine">正在读取剧照库……</div>
+          <div class="stills-thumbs" id="stillsThumbs"></div>
+          <div class="stills-warn" id="stillsWarn" hidden></div>
         </div>
-        <div class="chips" id="examples"></div>
 
         <div class="actions">
-          <button id="go" class="btn primary" type="submit" disabled>进入画面 <span class="arrow">→</span></button>
-          <button id="demo" class="btn ghost" type="button">没有图？试试示例</button>
+          <button id="go" class="btn primary" type="submit" disabled>入局 <span class="arrow">→</span></button>
         </div>
         <div class="foot">
-          <span id="engineInfo">深度模型在你的浏览器里运行，图片不会上传</span>
+          <span>约一分钟 · 戴上耳机</span>
           <span class="sep">·</span>
           <button id="btnQuality" class="link" type="button">画质：高</button>
           <span class="sep">·</span>
-          <a class="link" href="./admin.html" target="_blank" rel="noopener">我的曲库</a>
+          <a class="link" href="./admin.html" target="_blank" rel="noopener">后台（剧照 / 曲库）</a>
         </div>
       </form>
     </div>
   </section>
 
-  <!-- 处理中 -->
+  <!-- 准备中 -->
   <section id="work" class="screen" hidden>
     <div class="work-bg" id="workBg"></div>
     <div class="work-inner">
-      <div class="work-title" id="workTitle">正在入画……</div>
+      <div class="work-title" id="workTitle">正在布置片场……</div>
       <ol class="steps" id="steps">
-        <li data-k="read"><i></i><span>读懂画面与这句话</span><em></em></li>
-        <li data-k="depth"><i></i><span>估计景深</span><em></em></li>
-        <li data-k="build"><i></i><span>搭建 3D 场景</span><em></em></li>
-        <li data-k="music"><i></i><span>挑选配乐</span><em></em></li>
+        <li data-k="stills"><i></i><span>挑选剧照，排好镜头</span><em></em></li>
+        <li data-k="depth"><i></i><span>读取景深</span><em></em></li>
+        <li data-k="music"><i></i><span>配乐就位</span><em></em></li>
+        <li data-k="build"><i></i><span>第一个镜头</span><em></em></li>
       </ol>
       <div class="bar"><div id="workBar"></div></div>
-      <div class="work-note" id="workNote">第一次使用需要下载约 25–50 MB 的深度模型，之后会缓存在浏览器里</div>
+      <div class="work-note" id="workNote">后台上传时已经算好景深的剧照会直接用；没算过的在这里补算</div>
     </div>
   </section>
 
-  <!-- 观看 -->
+  <!-- 放映 -->
   <section id="view" class="screen" hidden>
     <div class="lb top"></div><div class="lb bot"></div>
+    <div id="sub"></div>
     <div id="titleCard">
       <div id="tcTitle"></div>
       <div id="tcCaption"></div>
-      <div id="tcIdea"></div>
     </div>
 
     <div id="hud">
       <div class="hud-top">
-        <button id="back" class="pill" title="新建（Esc）">← 新建</button>
+        <button id="back" class="pill" title="离开（Esc）">← 离开</button>
         <div id="meta" class="meta"></div>
       </div>
 
@@ -100,18 +92,26 @@
         </div>
 
         <div class="dock">
-          <button id="auto" class="icon on" title="自动运镜（空格）">▶</button>
-          <div id="cams" class="seg"></div>
-          <span class="dock-sep"></span>
-          <select id="particles" title="空气粒子"></select>
-          <button id="depthView" class="icon" title="景深视图（D）">◑</button>
-          <button id="letterbox" class="icon" title="电影遮幅（L）">▭</button>
+          <button id="skip" class="icon" title="下一个镜头（→）">⏩</button>
+          <button id="letterbox" class="icon on" title="电影遮幅（L）">▭</button>
           <button id="shot" class="icon" title="截图（S）">◉</button>
           <button id="rec" class="icon" title="录制视频（R）">⏺</button>
         </div>
       </div>
     </div>
-    <div id="hint" class="hint">拖动画面环绕 · 滚轮 / 双指推拉 · 静止几秒后自动运镜</div>
+
+    <div id="end" hidden>
+      <div class="end-inner">
+        <div class="end-title" id="endTitle"></div>
+        <div class="end-sub">主演 · 你</div>
+        <div class="end-actions">
+          <button id="again" class="btn primary" type="button">再来一遍 <span class="arrow">↻</span></button>
+          <button id="recAgain" class="btn" type="button">录成视频</button>
+          <button id="leave" class="btn ghost" type="button">离开</button>
+        </div>
+        <div class="end-note" id="endNote"></div>
+      </div>
+    </div>
   </section>
 
   <div id="toasts"></div>

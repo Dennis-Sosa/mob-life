@@ -33,6 +33,7 @@ const FOLLOW = {
   drift: ['orbit', 'crane', 'push', 'float'],
   spiral: ['orbit', 'push', 'vertigo'],
   float: ['drift', 'orbit', 'crane'],
+  closeup: ['orbit', 'drift', 'push'],
 };
 
 export class Cinematographer {
@@ -52,22 +53,30 @@ export class Cinematographer {
   }
 
   // 新场景
-  setScene(world, direction, seed = 'x') {
+  //   script（短片用）：{ type, dur, subject, hold }
+  //     type    第一个镜头的类型（默认从原始视点慢慢推进）
+  //     dur     这个镜头的秒数（默认按 BPM 算）
+  //     subject 镜头围绕 / 推近的点（Vector3，比如标好的一张脸；默认是画面主体）
+  //     hold    true = 不自动接下一个镜头（由短片在小节线上硬切到下一张图）
+  setScene(world, direction, seed = 'x', script = null) {
     this.world = world;
     this.dir = direction;
     this.style = direction.camera;
     this.rand = rng(seed + ':' + direction.camera);
     this.time = 0;
     this.prev = null;
+    this.hold = !!script?.hold;
     this.user.yaw = this.user.pitch = 0; this.user.dolly = 1;
-    const T = world.subject.clone();
+    this.C0 = world.subject.clone();                 // 画面主体（特写推近时，视线从这里转向焦点）
+    const T = (script?.subject || world.subject).clone();
     this.T = T;
     this.D = T.length();
     this.f = T.clone().normalize();
     this.r = V().crossVectors(this.f, new THREE.Vector3(0, 1, 0)).normalize();
     this.u = V().crossVectors(this.r, this.f).normalize();
     // 第一个镜头：从原始视点出发（开场时照片"长出"深度，镜头正好在原图视角），慢慢推进
-    this.shot = this._make(world.pano ? this.style : 'push', 0, { first: true });
+    this.shot = this._make(script?.type || (world.pano ? this.style : 'push'), 0, { first: true });
+    if (script?.dur) this.shot.dur = script.dur;
     this.onShot(this.shot);
   }
 
@@ -144,6 +153,14 @@ export class Cinematographer {
         look.copy(T).addScaledVector(r, x * 0.4);
         break;
       }
+      case 'closeup': {
+        // 从原始视点朝焦点走过去；视线从画面主体慢慢转到焦点上，同时收一点视场角
+        const k = lerp(0, C.closeupReach, e);
+        pos.copy(T).multiplyScalar(k).addScaledVector(r, Math.sin(t * Math.PI) * 0.02 * D * s.sgn);
+        look.copy(this.C0).lerp(T, lerp(0.45, 1, Math.min(1, e * 1.4)));
+        fov = this.baseFov - e * 6;
+        break;
+      }
       case 'float':
       default: {
         const w = t * Math.PI * 2 + s.phase;
@@ -163,7 +180,7 @@ export class Cinematographer {
     const fwd = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
     switch (s.type) {
-      case 'push': pos.addScaledVector(fwd, lerp(0, 0.18 * D, e)); fov -= e * 8; break;
+      case 'push': case 'closeup': pos.addScaledVector(fwd, lerp(0, 0.18 * D, e)); fov -= e * 8; break;
       case 'vertigo': pos.addScaledVector(fwd, lerp(-0.1 * D, 0.16 * D, e)); fov = clamp(this.baseFov + 18 - e * 26, 30, 90); break;
       case 'crane': pos.y = lerp(-0.08 * D, 0.1 * D, e); pitch += lerp(0.12, -0.15, e); break;
       case 'drift': pos.addScaledVector(right, lerp(-0.12, 0.12, e) * D); break;
@@ -194,7 +211,7 @@ export class Cinematographer {
       const k = Math.exp(-dt / 1.4);
       U.yaw *= k; U.pitch *= k; U.dolly = 1 + (U.dolly - 1) * k;
     }
-    if (this.time - this.shot.start >= this.shot.dur) this._next();
+    if (!this.hold && this.time - this.shot.start >= this.shot.dur) this._next();
     if (this.prev && this.time - this.shot.start > C.blend) this.prev = null;
 
     const pos = this._pos, look = this._look;

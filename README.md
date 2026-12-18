@@ -1,52 +1,61 @@
-# 入画 · Into the Frame
+# 入局 · The Family
 
-**一句话 + 一张图 → 一个可以环绕的 3D 场景，配好运镜和音乐。**
+**写下你的姓，看一部以你为主角的黑帮短片。**
 
-▶ 完整版（Azure，带音乐律动 / 曲库后台 / 可选 Claude 导演）：https://mob-life.thankfulbush-d1a59b30.eastus.azurecontainerapps.io/
-▶ 静态版（GitHub Pages，全部在浏览器里跑）：https://dennis-sosa.github.io/mob-life/
+▶ 完整版（Azure，剧照库 / 曲库存在服务器上，所有访客看到同一部片子）：https://mob-life.thankfulbush-d1a59b30.eastus.azurecontainerapps.io/
+▶ 静态版（GitHub Pages，剧照和曲库只存在你自己的浏览器里）：https://dennis-sosa.github.io/mob-life/
 （桌面 Chrome / Edge 效果最好；Azure 版没人访问时会休眠，第一次打开约等 20 秒）
 
-> 拖进一张照片，写一句"黄昏的湖边，远山一层一层淡下去"。
-> 几秒后，照片里的东西分出前后：镜头慢慢推进、绕到树的侧面、升起来越过湖面；浮尘在光里飘，配乐是一首安静的弦乐。
+> 输入「王」，按「入局」。
+> 夜里的街道慢慢推近；镜头横移扫过一排站着的手下；推到一个打手的脸上，字幕写着"他跟了你十年，从来没问过为什么"；
+> 桌上的杯子；又一排人；最后镜头拉开，片名浮出来——**王氏家族**。镜头都切在配乐的小节线上。
 
 ---
 
 ## 它做了什么
 
 ```
-图片 ─┬─▶ 单目深度估计（Depth Anything V2 Small，浏览器内 WebGPU / WASM）
-      │      └─▶ 颜色引导的边缘吸附 → 双层深度网格（前景 + 补出来的背景）→ 3D 场景
-      ├─▶ 图像统计（亮度 / 饱和度 / 冷暖 / 主色）─┐
-一句话 ─┴──────────────────────────────────────┴─▶ 导演：情绪、运镜、粒子、雾、调色、选曲
-                                                       ├─ 本地：中英关键词词典 + 画面统计（默认，零成本）
-                                                       └─ Claude（可选，服务端配 ANTHROPIC_API_KEY 才开）
-                                                             └─▶ 配乐：1,194 首 Kevin MacLeod 曲目按情绪 / 能量 / BPM 排序
-                                                                   + 你自己上传的曲库 + 程序实时生成的兜底配乐
+后台剧照库（admin.html）                         入口页
+  上传剧照 ─▶ 缩到 2048px + 浏览器里算好景深 ─┐     你的姓
+  标用途：场景全景 / 手下群像 / 打手特写 / 老大视角 │        │
+  特写点一下脸 = 镜头推近的位置；可写字幕        │        ▼
+                                               └─▶ 排镜头（6 个镜头 + 收尾）
+                                                     ├─ 每张剧照 → 双层深度网格的 3D 场景
+                                                     ├─ 每个镜头一种运镜：推进 / 横移 / 特写推近 / 升降 / 眩晕变焦
+                                                     ├─ 配乐：按"暗黑 · 悬疑 · 律动"选曲，后台曲库里的歌优先
+                                                     └─ 在小节线上硬切，第二人称字幕，片尾片名卡 → 可以录成视频
 ```
+
+**短片**（`src/film/`）
+- 镜头表在 `CONFIG.film.plan`：全景 → 群像 → 特写 → 特写 → 物件 → 群像 → 收尾（拉开 + 片名卡）。某种用途的剧照不够时用别的补位；同一张图被重复使用时换一种运镜。
+- 每个镜头长几小节，按配乐的 BPM 换算成秒（限制在 4.5–13 秒）。到点后等下一条小节线再切（配乐能做律动分析时）。
+- 所有剧照在开演前读进内存；下一个镜头的 3D 场景在当前镜头末尾先搭好，小节线一到直接换上。
+- 字幕：后台给剧照写了字幕就用后台的，否则用默认台词（原创，第二人称）。片名 = 你的姓 + 「氏家族」。
+- 结束后可以「再来一遍」（换一种镜头顺序）或「录成视频」（从头录到尾，片尾自动保存）。
+
+**剧照库**（`admin.html` → 剧照库）
+- 上传时在浏览器里缩图、跑深度模型，把景深存成 16 位 PNG 一起上传。看片的人不用再下载模型、不用等推理。
+- 特写要点一下脸：镜头会从原始视角推近到那里。
+- 有后台时存在服务器上（写操作需要 `ADMIN_TOKEN`）；纯静态版存在浏览器 IndexedDB 里。
+- **版权**：仓库里不放任何剧照。电影剧照的版权属于片方，演员（包括群演）有肖像权；网站是公开的，上传就是公开传播。只用你有权使用的图片：自己拍的照片、获得授权的图片，或已进入公有领域的老电影剧照（例如美国 1930 年及以前上映的黑帮片）。
 
 **3D 场景**（`src/scene/`）
 - 每个深度像素一个顶点，沿相机射线反投影；深度断层处把三角形"撕开"，物体真正分出前后。
-- 深度模型输出的边缘是软的，会让轮廓外一圈天空粘在树上形成光晕。这里按颜色把断层附近的像素吸附到"更像的那一侧"。
-- 前景物体后面补一层背景面：只推远前景物体那一圈，深度取它身后背景的平均值，贴图用 push-pull 从背景像素补色。镜头绕过去时看到的是背景，不是窟窿。
-- 照片四周外延一圈，用镜像模糊贴图 + 分形噪声软边溶解进环境穹顶，转大角度也看不到硬边。
-- 开场时整张图是平的（看起来就是原照片），3 秒内"长"出深度。
-- 粒子：浮尘、雨、雪、萤火、花瓣、火星、星空、气泡，分布在照片的深度空间里，会被前景挡住。
-- 2:1 的全景图自动识别，生成带深度的 360° 球面。
+- 断层附近按颜色把像素吸附到"更像的那一侧"，去掉轮廓上的光晕。
+- 前景物体后面补一层背景面（push-pull 补色），镜头绕过去时看到的是背景，不是窟窿。
+- 照片四周外延一圈，用镜像模糊贴图 + 噪声软边溶解进环境穹顶。
+- 开场镜头里照片先是平的，几秒内"长"出深度；之后的镜头直接切进 3D。
 
 **运镜**（`src/camera/Cinematographer.js`）
-- 七种镜头：环绕、推进、眩晕变焦（希区柯克）、升降、平移、螺旋、漂浮。
-- 按音乐 BPM 定镜头长度，镜头间交叉过渡，高能量时偶尔硬切。叠加手持晃动，节拍上有轻微 FOV 脉冲。
-- 拖动 / 滚轮 / 双指 / 手机陀螺仪可以随时接管，松手几秒后回到自动运镜。镜头离原始视点太远会被拉回，避免看穿。
-- 后期：景深（对焦主体）、Bloom、调色（冷暖 / 饱和 / 对比 / 暗角 / 颗粒 / 色差）、可选遮幅。
+- 镜头：环绕、推进、眩晕变焦、升降、平移、螺旋、漂浮、特写推近（朝后台标好的脸推近）。
+- 拖动 / 滚轮 / 双指 / 手机陀螺仪可以随时接管，松手几秒后交还。镜头离原始视点太远会被拉回，避免看穿。
+- 后期：景深（对焦主体）、Bloom、调色、颗粒、电影遮幅。
 
 **配乐**（`src/music/`）
-- 曲库是 incompetech（Kevin MacLeod，CC BY 4.0）的 1,194 首曲目元数据。`npm run build-catalog` 从官方 JSON 生成，不含音频。
-- 按导演给出的情绪、能量、风格、BPM 打分，选第一名，播完或按 `N` 换下一首。两路播放器交叉淡入淡出。
-- 有后台时，曲目走同源代理（`/api/music/`），可以接 WebAudio 做 RMS 分析，粒子和光效跟着音乐律动。纯静态版直接外链播放，不能做分析。
-- 加载失败会自动换源、换曲，最后退到 `Generative.js` 程序实时合成的配乐，永远有声音。
-- 环境声床（雨、风、篝火、夏夜、水下、海浪、城市、室内）按画面和句子自动叠加。
-
-**截图 / 录屏**：`S` 存 PNG；`R` 录 WebM（画面 + 音乐，最长 60 秒）。
+- 曲库是 incompetech（Kevin MacLeod，CC BY 4.0）的 1,194 首曲目元数据，不含音频。
+- 后台「曲库」里自己上传的歌打上情绪标签后参与匹配，情绪对得上时优先放。
+- 有后台时，曲目走同源代理（`/api/music/`），可以做律动分析，镜头切在小节线上。纯静态版外链播放，不能分析，镜头按时间切。
+- 加载失败会自动换曲，最后退到程序实时合成的配乐。
 
 ---
 
@@ -67,7 +76,7 @@ npm run dev            # 开发服务器 + 后台 API 一起启动，打开 http
 ```
 
 ```bash
-npm start              # 构建 + 启动后台：网页、曲库后台、API 都在 http://localhost:8787（和线上 Azure 版一样）
+npm start              # 构建 + 启动后台：网页、后台、API 都在 http://localhost:8787（和线上 Azure 版一样）
 ```
 
 ```bash
@@ -78,45 +87,27 @@ npm run build          # 多文件构建 → dist/，可直接放 GitHub Pages
 npm run build:single   # 单文件构建 → dist-single/index.html（依赖 CDN 加载 ORT 和模型）
 ```
 
-- 开发时打开 5173，不是 8787（8787 只有 `npm start` 之后才是完整网站）。`NO_API=1 npm run dev` 不带后台。
+- 先打开 `admin.html` 上传剧照，再回首页入局。
+- 开发时打开 5173，不是 8787。`NO_API=1 npm run dev` 不带后台。
 - 走代理下载模型 / 曲库时：设置 `HTTPS_PROXY` 并加 `NODE_USE_ENV_PROXY=1`。
-- URL 加 `?q=low` 或 `#low` 强制低画质（手机默认低画质），创建页上也能切换。
-
-### 可选：Claude 导演
-
-服务端设置 `ANTHROPIC_API_KEY` 后，"读懂画面与这句话"这一步会把图（768px JPEG）、句子和 24 首候选曲目发给 Claude。Claude 用结构化 JSON 输出返回标题、一句旁白、情绪、运镜、粒子、调色和选曲。
-没配 key、超时、额度用完或被拒时，自动退回本地分析，不影响使用。
-
-| 环境变量 | 默认 | 说明 |
-|---|---|---|
-| `ANTHROPIC_API_KEY` | — | 不设就不开启 |
-| `DIRECTOR_MODEL` | 见 `server/director.mjs` | 模型 id |
-| `DIRECTOR_EFFORT` | `low` | 思考深度（low / medium / high） |
-| `DIRECTOR_PER_HOUR` / `DIRECTOR_PER_DAY` | 30 / 500 | 每 IP 每小时 / 全站每天的调用上限 |
-| `DIRECTOR=off` | — | 临时关闭 |
-
-### 我的曲库（`admin.html`）
-
-上传自己的音频或填外链，给每首歌打最多 5 个情绪标签（按重要程度排序）和 BPM。打了标签的歌会和 incompetech 曲目一起参与匹配，分数相近时优先用你的。
-有后台时存在服务器上，所有访客实时同步；纯静态版存在浏览器 IndexedDB 里。写操作需要 `ADMIN_TOKEN`（不设时只允许本机写入）。
+- URL 加 `?q=low` 或 `#low` 强制低画质（手机默认低画质），入口页上也能切换。
 
 ---
 
-## 操作
+## 操作（放映时）
 
 | 按键 | 作用 |
 |---|---|
-| 拖动 / 滚轮 / 双指 | 接管镜头（松手几秒后回到自动运镜） |
-| `空格` | 暂停 / 继续自动运镜 |
-| `1`–`7` | 指定镜头：环绕 / 推进 / 眩晕变焦 / 升降 / 平移 / 螺旋 / 漂浮 |
-| `N` | 下一首 |
+| 拖动 / 滚轮 / 双指 | 接管镜头（松手几秒后交还） |
+| `→` | 下一个镜头 |
+| `N` | 换一首配乐 |
 | `M` | 静音 |
-| `D` | 深度可视化 |
 | `L` | 电影遮幅 |
 | `S` | 截图 |
-| `R` | 录屏 |
+| `R` | 录屏（再按一次结束，最长 120 秒） |
 | `H` | 隐藏 / 显示界面 |
-| `Esc` | 回到创建页 |
+| `D` | 景深可视化（调试） |
+| `Esc` | 离开 |
 
 ---
 
@@ -124,36 +115,38 @@ npm run build:single   # 单文件构建 → dist-single/index.html（依赖 CDN
 
 ```
 src/
-  main.js                 流程编排：上传 → 分析 / 深度并行 → 搭场景 → 选曲 → 进入观看；HUD、快捷键、截图录屏
-  config.js               所有可调参数（中文注释）
-  vision/image.js         读图、缩放、画面统计（亮度 / 对比 / 饱和 / 冷暖 / k-means 主色）
-  vision/depth.js         深度估计：onnxruntime-web（WebGPU → WASM），多源下载 + Cache Storage 缓存，失败时用构图先验
+  main.js                 流程：入口页（你的姓 + 剧照库状态）→ 准备 → 放映 → 片尾；HUD、快捷键、截图录屏
+  config.js               所有可调参数（中文注释），短片相关在 CONFIG.film
+  film/Film.js            短片：排镜头、预加载、提前搭场景、踩小节切、字幕、片名
+  film/schema.js          剧照库数据结构（前后端共用）
+  film/StillsPanel.js     后台的剧照库页面（上传、算景深、标用途 / 焦点 / 字幕）
+  film/depthCodec.js      景深 ⇄ 16 位 PNG
+  vision/image.js         读图、缩放、画面统计
+  vision/depth.js         深度估计：onnxruntime-web（WebGPU → WASM），多源下载 + Cache Storage 缓存
   scene/layers.js         深度 → 双层网格：边缘吸附、撕裂、背景层推远与补色
-  scene/World.js          组装场景：照片网格、环境穹顶、粒子、全景模式
-  scene/shaders.js        照片 / 穹顶着色器（外延溶解、伪 HDR 高光、空气透视雾、深度可视化）
+  scene/World.js          组装场景：照片网格、环境穹顶、粒子
+  scene/shaders.js        照片 / 穹顶着色器
   scene/atmosphere.js     GPU 粒子
-  camera/Cinematographer.js  自动运镜 + 手动接管
+  camera/Cinematographer.js  运镜 + 手动接管
   core/renderer.js        渲染器与后期（景深、Bloom、调色）
-  direct/schema.js        导演指令（Direction）的字段、取值范围、JSON Schema —— 前后端共用
-  direct/analyze.js       本地导演：关键词词典 + 画面统计
-  direct/remote.js        调用 /api/direct
+  direct/schema.js        导演指令（Direction）：情绪、运镜、粒子、调色的字段和取值
   music/catalog.js        曲目库加载与打分排序
   music/Player.js         双路交叉淡入淡出播放器、律动分析、失败回退
   music/Generative.js     程序实时合成配乐
   music/Ambience.js       环境声床
-  music/store.js · schema.js · AdminPanel.js   我的曲库（服务器 / IndexedDB 两种存储）
-  ui/demo.js              两张程序绘制的示例图
+  music/store.js          剧照库 + 曲库的存储（服务器 / 浏览器本地两种）
+  music/AdminPanel.js · admin-main.js   后台（剧照库 / 曲库两个标签页）
 server/
-  index.mjs               Express：静态文件、曲库 API、SSE
-  director.mjs            Claude 导演（/api/direct）
+  index.mjs               Express：静态文件、剧照库 / 曲库 API、SSE
   musicProxy.mjs          incompetech 同源缓存代理
   modelProxy.mjs          深度模型缓存代理
+  casinoImport.mjs        一次性：把旧版赌场歌单里有音频的歌导入曲库
 scripts/
   fetch-model.mjs         下载深度模型到 public/models/
   build-catalog.mjs       从 incompetech 官方 JSON 生成 public/music-catalog.json
 ```
 
-调试：浏览器控制台里的 `window.IF`（`CONFIG / THREE / renderer / scene / camera / cine / S / A / generate / setImage`）。
+调试：浏览器控制台里的 `window.IF`（`CONFIG / THREE / renderer / scene / camera / cine / film / S / A / begin / refreshStills`）。
 
 ---
 
@@ -166,5 +159,6 @@ scripts/
 
 ## 版权
 
-代码原创。深度模型、配乐、字体等第三方素材的出处和授权见 [CREDITS.md](CREDITS.md)。
-incompetech 的曲目播放时界面上会显示署名（CC BY 4.0 要求）。用录屏功能导出的视频若要公开发布，请在简介里保留同样的署名。
+代码和默认台词原创；"教父"在这里只是泛称，和任何电影无关。剧照由使用者自己上传，责任由上传者承担。
+深度模型、配乐、字体等第三方素材的出处和授权见 [CREDITS.md](CREDITS.md)。
+incompetech 的曲目播放时界面上会显示署名（CC BY 4.0 要求）。录成的视频若要公开发布，请在简介里保留同样的署名。

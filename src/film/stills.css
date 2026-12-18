@@ -1,0 +1,29 @@
+/* 剧照库后台（admin.html 的第一个页签），配色沿用 admin.css 的 .adm 变量 */
+.stl { grid-template-rows: auto auto auto 1fr auto; }
+.stl-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.stl-drop { grid-row: span 2; display: grid; gap: 4px; place-content: center; text-align: center; min-height: 96px; padding: 14px; border: 1px dashed rgba(212, 166, 74, .5); cursor: pointer; background: rgba(212, 166, 74, .04); }
+.stl-drop b { color: var(--gh); font-size: 17px; letter-spacing: .04em; }
+.stl-drop span { color: var(--dim); font-size: 13px; }
+.stl-drop.over, .stl-drop:hover { background: rgba(212, 166, 74, .12); border-color: var(--gh); }
+.stl-drop.busy { cursor: progress; opacity: .7; }
+.stl-role { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--dim); }
+.stl-count { font-size: 13px; color: var(--dim); }
+.stl-legal { margin: 0; padding: 10px 18px; font-size: 13px; line-height: 1.6; color: #e9c98a; background: rgba(138, 13, 18, .18); border-bottom: 1px solid var(--line); }
+.stl-grid { list-style: none; margin: 0; padding: 14px 18px; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; align-content: start; overflow: auto; }
+.stl-card { display: grid; gap: 8px; padding: 10px; border: 1px solid rgba(212, 166, 74, .18); background: rgba(255, 255, 255, .02); }
+.stl-card.need { border-color: rgba(255, 120, 90, .6); }
+.stl-card.need .stl-pic::after { content: '点一下脸'; position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; font-size: 12px; background: rgba(138, 13, 18, .85); color: #fff; }
+.stl-pic { position: relative; cursor: crosshair; background: #000; display: grid; place-items: center; aspect-ratio: 3 / 2; overflow: hidden; }
+.stl-pic img { max-width: 100%; max-height: 100%; display: block; user-select: none; }
+.stl-dot { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid var(--gh); border-radius: 50%; box-shadow: 0 0 0 2px rgba(0, 0, 0, .6), 0 0 14px rgba(255, 210, 122, .8); pointer-events: none; }
+.stl-dot[hidden] { display: none; }
+.stl-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.stl-row select { flex: 1 1 auto; }
+.stl-badge { font-size: 12px; padding: 2px 8px; border: 1px solid var(--line); color: var(--dim); }
+.stl-badge.ok { color: #8fe3a8; border-color: rgba(143, 227, 168, .4); }
+.stl-card input { width: 100%; box-sizing: border-box; font-size: 14px; }
+.adm-tabs { display: flex; gap: 0; background: #080405; border-bottom: 1px solid rgba(212, 166, 74, .28); position: sticky; top: 0; z-index: 2; }
+.adm-tabs button { font: 16px 'Noto Serif SC', serif; letter-spacing: .08em; color: rgba(244, 234, 210, .6); background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 22px; cursor: pointer; }
+.adm-tabs button.on { color: #ffd27a; border-bottom-color: #d4a64a; }
+.adm-tabs button:focus-visible { outline: 2px solid #ffd27a; outline-offset: -2px; }
+@media (max-width: 640px) { .stl-top { grid-template-columns: 1fr; } .stl-drop { grid-row: auto; } }

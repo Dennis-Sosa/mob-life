@@ -1,18 +1,18 @@
 # 部署到 Azure（完整版：网页 + 后台）
 
-GitHub Pages 上的是纯静态版：深度估计、选歌、运镜全在浏览器里跑，incompetech 的曲子直接外链播放（不能做节拍分析），
-"我的曲库"只存在每个访客自己的浏览器里。Azure 上跑的是**完整版**，多了：
+GitHub Pages 上的是纯静态版：剧照库和"我的曲库"只存在每个访客自己的浏览器里，incompetech 的曲子直接外链播放（不能做节拍分析，镜头按时间切）。
+Azure 上跑的是**完整版**，多了：
 
-- incompetech 曲目同源代理 + 缓存（`/api/music/`）→ 画面可以跟着音乐律动；
+- 剧照库存在服务器上：在 `/admin.html` 上传一次，所有访客看到同一部短片；
+- incompetech 曲目同源代理 + 缓存（`/api/music/`）→ 镜头能切在小节线上，画面跟着音乐律动；
 - 深度模型代理 + 缓存（`/api/model/`）→ 访客所在网络连不上 Hugging Face 也能加载；
-- 可选的 **Claude 导演**（`/api/direct`，配了 `ANTHROPIC_API_KEY` 才开启）→ 看图读句子，给出情绪、运镜、粒子和选曲；
-- 曲库后台：上传音频、给歌打情绪标签，所有访客实时同步（SSE 推送），有口令（`ADMIN_TOKEN`）保护；
-- 歌单、音频、缓存都在 Azure Files 里，重新部署、重启都不会丢。
+- 后台（剧照库 / 曲库）：上传剧照和音频、标用途和情绪，所有打开的后台页实时同步（SSE 推送），有口令（`ADMIN_TOKEN`）保护；
+- 剧照、歌单、音频、缓存都在 Azure Files 里，重新部署、重启都不会丢。
 
 ```
 git push main ──▶ GitHub Actions (OIDC 登录，无密钥)
                     ├─ docker build ──▶ Azure Container Registry
-                    └─ az containerapp update ──▶ Azure Container Apps ──挂载──▶ Azure Files (歌单 + 音频)
+                    └─ az containerapp update ──▶ Azure Container Apps ──挂载──▶ Azure Files (剧照 + 歌单 + 音频)
 ```
 
 ## 第一次配置（约 10 分钟）
@@ -45,7 +45,7 @@ git push main ──▶ GitHub Actions (OIDC 登录，无密钥)
 
 订阅是**即用即付**：超出免费额度的部分按量扣费。
 
-- **观看页不和后台保持长连接**，只有曲库后台页（`/admin.html`）实时同步。
+- **看片页不和后台保持长连接**，只有后台页（`/admin.html`）实时同步。
   - 长连接也算"正在处理的请求"，会让副本一直开着、一直计费。
   - 所以后台页用完就关掉。
 - **建议设一个预算提醒**，费用接近时会发邮件：
@@ -58,18 +58,7 @@ git push main ──▶ GitHub Actions (OIDC 登录，无密钥)
 az containerapp update -n mob-life -g mob-life-rg --min-replicas 1
 ```
 
-结束后改回 `--min-replicas 0`。`--max-replicas` 必须保持 1：歌单存在文件里、实时推送在内存里，只能有一个实例。
-
-## 可选：开启 Claude 导演
-
-```bash
-az containerapp secret set -n mob-life -g mob-life-rg --secrets anthropic-key=<你的 API key>
-az containerapp update -n mob-life -g mob-life-rg --set-env-vars ANTHROPIC_API_KEY=secretref:anthropic-key
-```
-
-每次生成调用一次 Claude（一张 768px 的图 + 一句话 + 24 首候选曲目，结构化 JSON 输出）。
-防刷：默认每个 IP 每小时 30 次、全站每天 500 次，可用环境变量 `DIRECTOR_PER_HOUR` / `DIRECTOR_PER_DAY` 调整；
-`DIRECTOR=off` 临时关闭。没配 key 或额度用完时前端自动退回本地分析，不影响使用。
+结束后改回 `--min-replicas 0`。`--max-replicas` 必须保持 1：剧照库和歌单存在文件里、实时推送在内存里，只能有一个实例。
 
 ## 常用命令
 
@@ -94,6 +83,10 @@ docker run -p 8787:8787 -e ADMIN_TOKEN=换成你的口令 -v "$PWD/data:/app/dat
 
 - **旧版（赌场）曲库**：新版第一次启动时，旧歌单备份为 `playlist.casino-backup.json`，其中已经有音频的歌会自动导入"我的曲库"并打好情绪标签（只导入一次）。
   标签可以在 `/admin.html` 里改；情绪对得上的画面会优先放这些歌。
-- **版权**：上传到公开网站的歌曲属于公开传播。建议只在演示时上传，或者用「外链」填正版平台的地址。
+- **版权**：上传到公开网站的剧照和歌曲都属于公开传播。
+  - 电影剧照的版权属于片方，演员（包括群演）有肖像权。只上传你有权使用的图片：自己拍的、获得授权的，或已进入公有领域的老电影剧照（例如美国 1930 年及以前上映的片子）。
+  - 歌曲建议只在演示时上传，或者用「外链」填正版平台的地址。
+- **以前配过 Claude 导演的**：这一版已经移除，`ANTHROPIC_API_KEY` 不再使用，可以删掉：
+  `az containerapp update -n mob-life -g mob-life-rg --remove-env-vars ANTHROPIC_API_KEY`
 - 深度模型不进镜像，第一次使用时由后台从 Hugging Face 下载并缓存（两个文件，各几十 MB）。
 - incompetech 配乐缓存默认上限 1.5 GB（`MUSIC_CACHE_MB` 可调），超出时删最久没用的。
