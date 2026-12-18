@@ -118,16 +118,26 @@ export function libraryCandidates(library = []) {
   });
 }
 
+// 情绪吻合度 0..1：画面的情绪（按权重）有多少落在这首歌的情绪标签里
+function moodFit(t, ctx) {
+  if (!ctx.wSum) return 0;
+  let hit = 0;
+  for (const f of t.feel) if (ctx.w[f]) hit += ctx.w[f];
+  return hit / ctx.wSum;
+}
+
 // 排序后的候选：{ id, title, artist, url, seconds, bpm, genre, feel, kind, score, ... }
-export function rankTracks(direction, catalog, { library = [], seed = '' } = {}) {
+//   libraryFill / libraryPrefer：自有曲目的补分和优先分（默认值见 CONFIG.music，Player 会传进来）
+export function rankTracks(direction, catalog, { library = [], seed = '', libraryFill = 0.9, libraryPrefer = 0.2 } = {}) {
   const d = direction || {};
   const ctx = scoreCtx(d);
   const out = [];
   const lib = libraryCandidates(library);
   for (const t of lib) {
-    // 没打情绪标签的自有曲目也给机会，但别压过真正匹配的
-    const base = t.feel.length ? scoreTrack(t, d, ctx) : 0.35;
-    out.push({ ...t, score: base + 0.15 + 0.06 * hash01(seed + '|' + t.id) });
+    // 自有曲目没有流派 / 速度 / 时长，这几项拿不到分：按情绪吻合度补上，情绪对不上就补得少。
+    // 没打情绪标签的也给机会，但别压过真正匹配的
+    const base = t.feel.length ? scoreTrack(t, d, ctx) + libraryFill * moodFit(t, ctx) : 0.35;
+    out.push({ ...t, score: base + libraryPrefer + 0.06 * hash01(seed + '|' + t.id) });
   }
   for (const t of (catalog?.tracks || [])) {
     out.push({ ...t, score: scoreTrack(t, d, ctx) + 0.06 * hash01(seed + '|' + t.id) });

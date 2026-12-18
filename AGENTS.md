@@ -29,6 +29,9 @@ Three.js + onnxruntime-web（Depth Anything V2 Small）+ WebAudio，Vite 构建�
   - **不要提交任何音频文件**；`data/` 是后台运行时数据，已 gitignore。
   - `MusicPlayer.clock()` 返回 `{ bpm, beat, bar, level, analysed, playing }`，画面律动只用这个。
   - incompetech 曲目必须显示署名（`player.now.attribution`），UI 已显示，别去掉。
+  - "我的曲库"的歌没有流派 / 速度 / 时长，排序时按情绪吻合度补分（`CONFIG.music.libraryFill` / `libraryPrefer`，`catalog.js → rankTracks`）：情绪对得上时优先放自己的歌。
+  - 旧版赌场曲库：后台第一次启动新版时把旧歌单备份成 `data/playlist.casino-backup.json`，再把其中有音频的歌导入新曲库并打情绪标签（`server/casinoImport.mjs`），
+    导入完写 `data/casino-import.done`，只做一次。
 - **深度模型**不进仓库（`public/models/` 已 gitignore）。加载顺序：同源 `models/` → `/api/model/` 代理 → Hugging Face → hf-mirror，结果存 Cache Storage。
 - **Claude 导演**（`server/director.mjs`）：Anthropic SDK，结构化输出（`output_config.format` = JSON Schema），开启了服务端拒答回退（`fallbacks: 'default'`）。
   只在服务端调用，key 只来自环境变量。有每 IP / 每天限流。前端拿不到结果时必须能退回本地导演。
