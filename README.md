@@ -2,9 +2,9 @@
 
 **一句话 + 一张图 → 一个可以环绕的 3D 场景，配好运镜和音乐。**
 
-▶ 在线体验（GitHub Pages，全部在浏览器里跑）：https://dennis-sosa.github.io/mob-life/
-▶ 完整版（带音乐律动 / 曲库后台 / 可选 Claude 导演）：正在从 Azure 迁到 Google Cloud Run，上线后地址写在这里。部署方法见 [infra/gcp/README.md](infra/gcp/README.md)
-（桌面 Chrome / Edge 效果最好）
+▶ 完整版（Azure，带音乐律动 / 曲库后台 / 可选 Claude 导演）：https://mob-life.thankfulbush-d1a59b30.eastus.azurecontainerapps.io/
+▶ 静态版（GitHub Pages，全部在浏览器里跑）：https://dennis-sosa.github.io/mob-life/
+（桌面 Chrome / Edge 效果最好；Azure 版没人访问时会休眠，第一次打开约等 20 秒）
 
 > 拖进一张照片，写一句"黄昏的湖边，远山一层一层淡下去"。
 > 几秒后，照片里的东西分出前后：镜头慢慢推进、绕到树的侧面、升起来越过湖面；浮尘在光里飘，配乐是一首安静的弦乐。
@@ -159,13 +159,10 @@ scripts/
 
 ## 部署
 
-推送到 `main` 自动发布：
+推送到 `main` 自动发布两份：
 
 - `.github/workflows/deploy.yml` → GitHub Pages（纯静态，构建时顺带下载深度模型）
-- `.github/workflows/deploy-gcp.yml` → Google Cloud Run（完整版，仓库 Variables 没配时自动跳过）。见 [infra/gcp/README.md](infra/gcp/README.md)
-- `.github/workflows/deploy-azure.yml` → Azure Container Apps（旧的完整版部署，订阅已暂停；删掉仓库 Variable `AZURE_CLIENT_ID` 就会自动跳过）。见 [infra/azure/README.md](infra/azure/README.md)
-
-两个完整版部署用的是同一个 `Dockerfile`，任何能跑容器、能挂载一个持久目录到 `/app/data` 的平台都可以。
+- `.github/workflows/deploy-azure.yml` → Azure Container Apps（完整版，仓库 Variables 没配时自动跳过）。见 [infra/azure/README.md](infra/azure/README.md)
 
 ## 版权
 

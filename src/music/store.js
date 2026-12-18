@@ -26,8 +26,8 @@ async function fetchTimeout(url, ms, opts = {}) {
 const IS_FILE = location.protocol === 'file:';   // 双击打开的单文件版：没有后台、也读不了相邻文件
 
 // live：是否和后台保持 SSE 长连接、实时收到歌单变更。
-// 只有曲库后台页需要；观看页不连 —— 长连接会让 Cloud Run / Container Apps 一直有"进行中的请求"，
-// 实例缩不到 0、一直计费。观看页每次生成前会重新读一次歌单（见 Player.playFor）。
+// 只有曲库后台页需要；观看页不连 —— 长连接会让 Container Apps 一直有"进行中的请求"，
+// 副本缩不到 0、一直计费。观看页每次生成前会重新读一次歌单（见 Player.playFor）。
 export async function createStore({ live = true } = {}) {
   if (IS_FILE) return new LocalStore();
   try {
