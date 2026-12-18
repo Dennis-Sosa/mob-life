@@ -7,6 +7,7 @@
 // clock() 给画面用：{ bpm, beat, bar, level, analysed, playing } —— 运镜和光效可以踩拍子
 import { loadCatalog, rankTracks, emptyCatalog, libraryCandidates } from './catalog.js';
 import { Generative } from './Generative.js';
+import { CONFIG } from '../config.js';
 
 const FADE = 2.5;
 const STALL_MS = 8000;
@@ -66,7 +67,7 @@ export class MusicPlayer {
       if (pl) this.library = pl.tracks || [];
     }
     this.direction = direction || {}; this.seed = seed;
-    this.candidates = rankTracks(this.direction, this.catalog, { library: this.library, seed }).slice(0, 40);
+    this.candidates = rankTracks(this.direction, this.catalog, { library: this.library, seed, ...CONFIG.music }).slice(0, 40);
     this.index = 0; this.failures = 0;
     if (!this.candidates.length) return this._playGenerative();
     return this._playCand(this.candidates[0]);

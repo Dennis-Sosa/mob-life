@@ -26,6 +26,7 @@ import { cleanPlaylist, isValidId, AUDIO_EXT, MAX_AUDIO_MB } from '../src/music/
 import { mountDirector } from './director.mjs';
 import { mountMusicProxy } from './musicProxy.mjs';
 import { mountModelProxy } from './modelProxy.mjs';
+import { importCasinoUploads } from './casinoImport.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 8787);
@@ -85,6 +86,9 @@ function broadcast(pl) {
   const msg = `event: playlist\ndata: ${JSON.stringify(pl)}\n\n`;
   for (const res of clients) res.write(msg);
 }
+
+// 旧版曲库里已经有音频的歌：搬进"我的曲库"并打好情绪标签（只做一次，见 casinoImport.mjs）
+await importCasinoUploads(DATA, writePlaylist);
 
 // ---------------------------------------------------------------- 鉴权 ----
 function isLoopback(req) {
